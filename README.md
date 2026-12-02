@@ -164,7 +164,7 @@ Every one of them was run against the live API before it was published.
 - Refund policy: <https://cleanmail.dev/refund-policy.html>
 - Free browser tool: <https://cleanmail.dev/email-validator.html>
 - SDK: <https://github.com/skyradical/CleanMail-SDK>
-- API server source: <https://github.com/skyradical/CleanMail-api>
+- This repository: <https://github.com/skyradical/cleanmail-examples>
 
 ## Support
 
