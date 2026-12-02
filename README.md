@@ -152,10 +152,13 @@ POSTed to the URL you registered. The registration is kept in the database, so i
 every worker and it is still there after a restart.
 
 **The callback is delivered by the API, from the API's own network.** A URL of `127.0.0.1`
-therefore means "the API server", not "your machine" — unless you are running the API
-yourself. Register a URL that is reachable from the internet and it works; register a
-localhost URL and nothing arrives. `examples/batch-webhook-node.mjs` checks the delivery
-against the API's own record of the call, so it tells you which of the two happened.
+therefore means "the API server", not "your machine". The API now refuses those URLs outright:
+registering `http://127.0.0.1:8080/hook`, `http://10.0.0.1/hook` or
+`http://169.254.169.254/` answers `400` with the code `PRIVATE_URL`. The rule is that a
+callback must point at a public host — a callback aimed at a private address would let a
+caller make the API talk to something that is not on the internet. The same check runs again
+when the callback is delivered, so a hostname that resolves to a private address is refused
+there too. A URL that is not a usable `http`/`https` URL is refused with `INVALID_URL`.
 
 ```bash
 curl -X POST https://cleanmail.dev/api/webhooks/register \
@@ -168,6 +171,16 @@ curl -X POST https://cleanmail.dev/api/verify/batch \
   -H "Content-Type: application/json" \
   -d '{"emails":["user@example.com"],"options":{"webhookId":"<the id you were given>"}}'
 ```
+
+`GET /api/webhooks` lists your registrations with the delivery counters. `calls` is the number
+of deliveries that landed (the receiver answered `2xx`), `attempts` is every delivery tried,
+`failures` is the ones that did not work, and `lastStatus` and `lastError` say what happened
+last. A network error, a timeout, `429` or a `5xx` is retried up to three times; a `4xx` is
+not, because the receiver understood the request and said no.
+
+If the callback never arrives, the results are not lost: the `batchId` in the response is also
+the job id, so `GET /api/batch/status/{batchId}` shows how the batch went and
+`GET /api/batch/download/{batchId}` returns the results as a CSV.
 
 List your registrations with `GET /api/webhooks` and remove one with
 `DELETE /api/webhooks/{id}`. The full example, including a receiver, is

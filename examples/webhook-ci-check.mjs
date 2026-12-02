@@ -1,4 +1,5 @@
-// Check that a registered webhook is accepted from any worker.
+// Check that a registered webhook is accepted from any worker, and that the
+// registration rules hold.
 //
 //   export CLEANMAIL_API_KEY="cm_..."
 //   node examples/webhook-ci-check.mjs
@@ -15,6 +16,12 @@
 //
 // Each batch is a separate request and can land on any worker. Five of them
 // are enough to have caught the old bug most of the time.
+//
+// The second half checks the refusal rules. The callback is delivered by
+// CleanMail from our own network, so a URL that points at a loopback or a
+// private address would let a caller make the API talk to something that is
+// not on the internet. Those are refused with 400, and the codes are
+// PRIVATE_URL and INVALID_URL.
 const BASE = "https://cleanmail.dev";
 
 if (!process.env.CLEANMAIL_API_KEY) {
@@ -37,6 +44,43 @@ async function api(path, options = {}) {
   return { status: response.status, result };
 }
 
+// ---------------------------------------------------------------------------
+// The URLs that must be refused, and the code each one has to answer with.
+// ---------------------------------------------------------------------------
+const MUST_BE_REFUSED = [
+  ["http://127.0.0.1:8080/hook", "PRIVATE_URL"],
+  ["http://localhost:3000/hook", "PRIVATE_URL"],
+  ["http://169.254.169.254/latest/meta-data/", "PRIVATE_URL"],
+  ["http://10.0.0.1/hook", "PRIVATE_URL"],
+  ["http://192.168.1.1/hook", "PRIVATE_URL"],
+  ["http://2130706433/hook", "PRIVATE_URL"],
+  ["http://[::1]/hook", "PRIVATE_URL"],
+  ["ftp://example.com/hook", "INVALID_URL"],
+  ["not-a-url", "INVALID_URL"],
+];
+
+let refused = 0;
+let wronglyAccepted = 0;
+for (const [url, code] of MUST_BE_REFUSED) {
+  const response = await api("/api/webhooks/register", {
+    method: "POST",
+    body: JSON.stringify({ url }),
+  });
+  if (response.status === 400 && response.result.code === code) {
+    refused++;
+    console.log(`refused ${url} with ${code}`);
+  } else {
+    wronglyAccepted++;
+    console.error(
+      `${url} was answered ${response.status} ` +
+        `${JSON.stringify(response.result)}, expected 400 ${code}`
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The registration that is allowed, and the batches that use it.
+// ---------------------------------------------------------------------------
 const registered = await api("/api/webhooks/register", {
   method: "POST",
   body: JSON.stringify({ url: "https://example.invalid/cleanmail" }),
@@ -78,7 +122,29 @@ try {
     console.error("the registration is not listed by GET /api/webhooks");
     rejected++;
   } else {
-    console.log(`listed: ${mine.id}`);
+    console.log(
+      `listed: ${mine.id} calls=${mine.calls} attempts=${mine.attempts} ` +
+        `failures=${mine.failures} lastStatus=${mine.lastStatus} ` +
+        `lastError=${mine.lastError}`
+    );
+
+    // example.invalid does not resolve, so the delivery cannot land. The
+    // point is that the failure is recorded: the counters have to say so
+    // rather than leave the caller guessing whether the callback was made.
+    if (typeof mine.attempts !== "number" || typeof mine.failures !== "number") {
+      console.error("the registration does not carry the delivery counters");
+      rejected++;
+    }
+    if (mine.calls === 0 && mine.failures === 0 && mine.attempts === 0) {
+      console.error("the registration shows no delivery attempt at all");
+      rejected++;
+    }
+    if (mine.calls > 0) {
+      console.error(
+        `calls is ${mine.calls}, but example.invalid cannot receive anything`
+      );
+      rejected++;
+    }
   }
 } finally {
   await fetch(`${BASE}/api/webhooks/${webhookId}`, {
@@ -87,8 +153,16 @@ try {
   });
 }
 
+if (wronglyAccepted > 0) {
+  console.error(`${wronglyAccepted} callback URL(s) were not refused`);
+}
 if (rejected > 0) {
   console.error(`${accepted} accepted, ${rejected} rejected`);
+}
+if (wronglyAccepted > 0 || rejected > 0) {
   process.exit(1);
 }
-console.log(`${accepted} of 5 batches accepted`);
+console.log(
+  `${accepted} of 5 batches accepted, ${refused} of ${MUST_BE_REFUSED.length} ` +
+    `callback URLs refused`
+);
