@@ -1,0 +1,47 @@
+name: examples
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+
+jobs:
+  live:
+    name: the examples against the live API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: install the python example's dependency
+        run: pip install requests
+
+      - name: the no-key path always runs
+        run: |
+          curl --fail-with-body -sS -X POST https://cleanmail.dev/api/demo/verify \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"ci@example.com"}'
+
+      - name: the paid path
+        if: ${{ secrets.CLEANMAIL_API_KEY != '' }}
+        env:
+          CLEANMAIL_API_KEY: ${{ secrets.CLEANMAIL_API_KEY }}
+        run: |
+          node examples/verify-node.mjs user@example.com
+          python3 examples/verify-python.py user@example.com
+          bash examples/verify-curl.sh user@example.com
+          node examples/batch-node.mjs
+
+      - name: the paid path needs the key
+        if: ${{ secrets.CLEANMAIL_API_KEY == '' }}
+        run: |
+          echo "CLEANMAIL_API_KEY is not set, so the paid examples were skipped."
+          echo "Add it as a repository secret to run them."

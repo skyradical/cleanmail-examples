@@ -1,0 +1,176 @@
+# CleanMail
+
+**Email verification for developers.** CleanMail checks whether an address is deliverable — does
+the domain accept mail, and does the mailbox exist — and whether the domain behind it is risky.
+
+- **API:** <https://cleanmail.dev>
+- **Docs:** <https://cleanmail.dev/docs.html>
+- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 25 paths) · also served at
+  <https://cleanmail.dev/openapi.json>
+- **Postman:** [`postman_collection.json`](postman_collection.json) ·
+  <https://cleanmail.dev/postman_collection.json>
+- **SDK:** `npm install cleanmail-sdk` — <https://www.npmjs.com/package/cleanmail-sdk>
+
+---
+
+## What one call gives you
+
+A real response, captured from the live API:
+
+```json
+{
+  "success": true,
+  "email": "hello@cleanmail.dev",
+  "deliverable": false,
+  "reason": "invalid",
+  "details": "Role-based email address, Mailbox does not exist",
+  "mxRecord": "eforward3.registrar-servers.com",
+  "mxRecords": [
+    { "priority": 10, "exchange": "eforward3.registrar-servers.com" },
+    { "priority": 10, "exchange": "eforward2.registrar-servers.com" }
+  ],
+  "responseCode": 550,
+  "isDisposable": false,
+  "isRoleAccount": true,
+  "isFreeProvider": false,
+  "isSpamTrap": false,
+  "isGreylisted": false,
+  "hasDMARC": false,
+  "dmarcPolicy": null,
+  "hasSPF": true,
+  "spfStrict": false,
+  "riskScore": 25,
+  "riskLevel": "low",
+  "domainAge": 226,
+  "verificationTime": 1679,
+  "isCatchall": false,
+  "dailyUsage": 6,
+  "dailyLimit": 1500
+}
+```
+
+One response carries the verdict **and the reasons** — disposable, role-account, free-provider,
+spam-trap, catch-all, greylisted, DMARC and SPF policy, domain age — plus a `reason`, a
+`riskScore` and a `riskLevel`, so a signup form can decide what to do instead of only guessing
+yes or no. `catch-all` detection needs the Pro plan or above; `role-account` detection needs
+Starter or above.
+
+## Plans
+
+| Plan | Price | Verifications per day | Rate limit, one address (per worker) | Rate limit, batch (per worker) |
+|---|---|---|---|---|
+| Free | $0 | 50 | 1/s, burst 3 | 5/s, burst 20 |
+| Starter | $9 — **free until further notice** for new accounts | 300 | 2/s, burst 5 | 10/s, burst 50 |
+| Pro | $39 | 1,500 | 3/s, burst 10 | 25/s, burst 100 |
+| Business | $99 | 5,000 | 20/s, burst 50 | 50/s, burst 200 |
+| Enterprise | $199 | 20,000 | 20/s, burst 50 | 50/s, burst 200 |
+
+A batch takes up to 500 addresses inline, or 5,000 rows per CSV upload, on every plan.
+The daily allowance resets at midnight **Europe/Berlin**. The service runs four workers, so the
+effective rate limit is four times the table above. New accounts start on Starter, free until
+further notice — no card, no trial countdown.
+
+## Quick start
+
+Get a key from <https://cleanmail.dev/app.html> (it is emailed to you and works straight away),
+then:
+
+```bash
+export CLEANMAIL_API_KEY="cm_..."
+```
+
+### curl
+
+```bash
+curl -X POST https://cleanmail.dev/api/verify \
+  -H "X-API-Key: $CLEANMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com"}'
+```
+
+### Node.js
+
+```js
+const res = await fetch("https://cleanmail.dev/api/verify", {
+  method: "POST",
+  headers: {
+    "X-API-Key": process.env.CLEANMAIL_API_KEY,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ email: "user@example.com" }),
+});
+const result = await res.json();
+console.log(result.deliverable, result.reason, result.riskLevel);
+```
+
+### Python
+
+```python
+import os
+import requests
+
+response = requests.post(
+    "https://cleanmail.dev/api/verify",
+    headers={"X-API-Key": os.environ["CLEANMAIL_API_KEY"]},
+    json={"email": "user@example.com"},
+    timeout=30,
+)
+result = response.json()
+print(result["deliverable"], result["reason"], result["riskLevel"])
+```
+
+### No key at all
+
+```bash
+curl -X POST https://cleanmail.dev/api/demo/verify \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com"}'
+```
+
+Ten requests a minute and a hundred a day per IP address, no key required.
+
+## More examples
+
+Every file in [`examples/`](examples) runs against the live API. CI runs them on every push and
+once a week; the paid examples need the `CLEANMAIL_API_KEY` repository secret.
+
+| File | What it shows |
+|---|---|
+| [`examples/verify-curl.sh`](examples/verify-curl.sh) | one call with curl |
+| [`examples/verify-node.mjs`](examples/verify-node.mjs) | one call with the fetch API |
+| [`examples/verify-python.py`](examples/verify-python.py) | one call with `requests` |
+| [`examples/batch-node.mjs`](examples/batch-node.mjs) | 500 addresses in one request, with the summary |
+
+Every one of them was run against the live API before it was published.
+
+## Why CleanMail
+
+- **The reasons come with the verdict.** `reason`, `riskScore`, `riskLevel`, DMARC and SPF
+  policy, domain age, and the disposable / role-account / spam-trap / catch-all signals are in
+  the same response — not a separate paid report.
+- **The allowance is generous and it is published.** 5,000 verifications a day on Business,
+  20,000 on Enterprise, and the rate limit is stated in the table above rather than discovered
+  by getting a 429.
+- **Nothing to integrate before you can look.** The OpenAPI description, this repository, the
+  Postman collection and the typed SDK are all published today.
+- **No sales call.** Starter is free until further notice; every plan above is self-serve.
+
+## Links
+
+- API home: <https://cleanmail.dev>
+- Documentation: <https://cleanmail.dev/docs.html>
+- FAQ: <https://cleanmail.dev/faq.html>
+- Terms: <https://cleanmail.dev/terms.html>
+- Refund policy: <https://cleanmail.dev/refund-policy.html>
+- Free browser tool: <https://cleanmail.dev/email-validator.html>
+- SDK: <https://github.com/skyradical/CleanMail-SDK>
+- API server source: <https://github.com/skyradical/CleanMail-api>
+
+## Support
+
+<CleanMail.service@gmail.com>
+
+## License
+
+MIT — see [LICENSE](LICENSE). The API itself is governed by the
+[CleanMail terms of service](https://cleanmail.dev/terms.html).
