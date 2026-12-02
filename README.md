@@ -141,6 +141,7 @@ once a week; the paid examples need the `CLEANMAIL_API_KEY` repository secret.
 | [`examples/verify-python.py`](examples/verify-python.py) | one call with `requests` |
 | [`examples/batch-node.mjs`](examples/batch-node.mjs) | 500 addresses in one request, with the summary |
 | [`examples/batch-webhook-node.mjs`](examples/batch-webhook-node.mjs) | a batch that answers at your callback URL |
+| [`examples/webhook-ci-check.mjs`](examples/webhook-ci-check.mjs) | the check CI runs: a registered webhook must be accepted by any worker |
 
 Every one of them was run against the live API before it was published.
 
@@ -149,6 +150,12 @@ Every one of them was run against the live API before it was published.
 A batch with a `webhookId` is queued and the request returns straight away; the results are
 POSTed to the URL you registered. The registration is kept in the database, so it is shared by
 every worker and it is still there after a restart.
+
+**The callback is delivered by the API, from the API's own network.** A URL of `127.0.0.1`
+therefore means "the API server", not "your machine" — unless you are running the API
+yourself. Register a URL that is reachable from the internet and it works; register a
+localhost URL and nothing arrives. `examples/batch-webhook-node.mjs` checks the delivery
+against the API's own record of the call, so it tells you which of the two happened.
 
 ```bash
 curl -X POST https://cleanmail.dev/api/webhooks/register \

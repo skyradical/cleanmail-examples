@@ -43,7 +43,14 @@ jobs:
           python3 examples/verify-python.py user@example.com
           bash examples/verify-curl.sh user@example.com
           node examples/batch-node.mjs
-          node examples/batch-webhook-node.mjs
+          # The webhook check: a registered webhook must be accepted by any
+          # worker, which is what used to fail three times in four. The
+          # delivery example below is only syntax-checked here, because a CI
+          # runner has no publicly reachable URL to receive the callback - the
+          # API delivers from its own network, so 127.0.0.1 on the runner is
+          # not reachable from the API.
+          node examples/webhook-ci-check.mjs
+          node --check examples/batch-webhook-node.mjs
 
       - name: the paid path needs the key
         if: env.CLEANMAIL_API_KEY == ''
