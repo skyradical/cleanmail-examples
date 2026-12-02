@@ -116,8 +116,17 @@ try {
     }
   }
 
-  const list = await api("/api/webhooks");
-  const mine = (list.result.webhooks || []).find((w) => w.id === webhookId);
+  // The batches run in the background, so the delivery attempt happens
+  // after the answer to the batch request, not with it. Wait for the
+  // counters to move before reading them - otherwise the check reads a
+  // row that has not been written yet and calls it a failure.
+  let mine = null;
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const list = await api("/api/webhooks");
+    mine = (list.result.webhooks || []).find((w) => w.id === webhookId);
+    if (mine && mine.attempts > 0) break;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
   if (!mine) {
     console.error("the registration is not listed by GET /api/webhooks");
     rejected++;
