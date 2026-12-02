@@ -39,6 +39,7 @@ jobs:
           python3 examples/verify-python.py user@example.com
           bash examples/verify-curl.sh user@example.com
           node examples/batch-node.mjs
+          node examples/batch-webhook-node.mjs
 
       - name: the paid path needs the key
         if: ${{ secrets.CLEANMAIL_API_KEY == '' }}

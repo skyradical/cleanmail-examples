@@ -140,8 +140,31 @@ once a week; the paid examples need the `CLEANMAIL_API_KEY` repository secret.
 | [`examples/verify-node.mjs`](examples/verify-node.mjs) | one call with the fetch API |
 | [`examples/verify-python.py`](examples/verify-python.py) | one call with `requests` |
 | [`examples/batch-node.mjs`](examples/batch-node.mjs) | 500 addresses in one request, with the summary |
+| [`examples/batch-webhook-node.mjs`](examples/batch-webhook-node.mjs) | a batch that answers at your callback URL |
 
 Every one of them was run against the live API before it was published.
+
+### Webhooks
+
+A batch with a `webhookId` is queued and the request returns straight away; the results are
+POSTed to the URL you registered. The registration is kept in the database, so it is shared by
+every worker and it is still there after a restart.
+
+```bash
+curl -X POST https://cleanmail.dev/api/webhooks/register \
+  -H "X-API-Key: $CLEANMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://yourapp.com/webhooks/cleanmail"}'
+
+curl -X POST https://cleanmail.dev/api/verify/batch \
+  -H "X-API-Key: $CLEANMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"emails":["user@example.com"],"options":{"webhookId":"<the id you were given>"}}'
+```
+
+List your registrations with `GET /api/webhooks` and remove one with
+`DELETE /api/webhooks/{id}`. The full example, including a receiver, is
+[`examples/batch-webhook-node.mjs`](examples/batch-webhook-node.mjs).
 
 ## Why CleanMail
 
