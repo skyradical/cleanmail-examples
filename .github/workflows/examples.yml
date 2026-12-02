@@ -10,6 +10,11 @@ jobs:
   live:
     name: the examples against the live API
     runs-on: ubuntu-latest
+    # The secret is read into the job's environment rather than inside a
+    # step's `if:` - GitHub does not allow the secrets context there, and a
+    # workflow that uses it is rejected before a single job starts.
+    env:
+      CLEANMAIL_API_KEY: ${{ secrets.CLEANMAIL_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,9 +36,7 @@ jobs:
             -d '{"email":"ci@example.com"}'
 
       - name: the paid path
-        if: ${{ secrets.CLEANMAIL_API_KEY != '' }}
-        env:
-          CLEANMAIL_API_KEY: ${{ secrets.CLEANMAIL_API_KEY }}
+        if: env.CLEANMAIL_API_KEY != ''
         run: |
           node examples/verify-node.mjs user@example.com
           python3 examples/verify-python.py user@example.com
@@ -42,7 +45,7 @@ jobs:
           node examples/batch-webhook-node.mjs
 
       - name: the paid path needs the key
-        if: ${{ secrets.CLEANMAIL_API_KEY == '' }}
+        if: env.CLEANMAIL_API_KEY == ''
         run: |
           echo "CLEANMAIL_API_KEY is not set, so the paid examples were skipped."
           echo "Add it as a repository secret to run them."
