@@ -52,6 +52,14 @@ jobs:
           node examples/webhook-ci-check.mjs
           node --check examples/batch-webhook-node.mjs
 
+      - name: the copies of the description are the ones the server serves
+        # The copies in this repository drifted: the spec here was 25 paths
+        # while the server served 36, and it still carried the old reason
+        # list. A developer reading this repository was reading a
+        # description of an API that no longer existed. A copy of a file is
+        # only trustworthy if something checks it against the original.
+        run: node examples/spec-drift-check.mjs
+
       - name: the paid path needs the key
         if: env.CLEANMAIL_API_KEY == ''
         run: |

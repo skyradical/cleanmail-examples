@@ -143,7 +143,7 @@
                 "verify"
               ]
             },
-            "description": "No API key. Ten per minute, a hundred per day, per IP address.",
+            "description": "No API key. Ten per minute, a hundred per day and fifteen different email domains a day, per IP address.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"user@example.com\"\n}"
@@ -283,7 +283,7 @@
                 "signup"
               ]
             },
-            "description": "Create an account. The API key comes back straight away.",
+            "description": "Create an account. A confirmation code is emailed; the account and its API key stay locked until that code is confirmed.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"you@example.com\",\n  \"password\": \"a-long-password\"\n}"
@@ -317,7 +317,7 @@
                 "verify"
               ]
             },
-            "description": "Confirm the address with the code from the email.",
+            "description": "Confirm the address with the code from the email. The API key is emailed once the code is right.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"you@example.com\",\n  \"code\": \"123456\"\n}"
@@ -545,6 +545,55 @@
             },
             "description": "Stop a running job."
           }
+        },
+        {
+          "name": "Delete a job",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/batch/jobs/{{jobId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "batch",
+                "jobs",
+                "{{jobId}}"
+              ]
+            },
+            "description": "Remove a job and the results file it owns."
+          }
+        },
+        {
+          "name": "Delete all finished jobs",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/batch/jobs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "batch",
+                "jobs"
+              ]
+            },
+            "description": "Remove every finished job on this key."
+          }
         }
       ]
     },
@@ -577,6 +626,37 @@
               ]
             },
             "description": "The plan and the subscription for the logged-in account. Put the sessionToken from POST /auth/login in the environment first.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Billing portal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Session-Token",
+                "value": "{{sessionToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/billing/portal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "portal"
+              ]
+            },
+            "description": "Links into Paddle's customer portal, where the customer can update the card, cancel and download the invoices. It needs the Paddle API key on the server, so it answers 503 with code BILLING_PORTAL_UNAVAILABLE when that key is not configured.",
             "auth": {
               "type": "noauth"
             }

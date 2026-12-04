@@ -4,7 +4,7 @@
     "title": "CleanMail API",
     "version": "2.1.0",
     "summary": "Email verification for developers.",
-    "description": "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the Starter plan, which is free until further notice (300 verifications a day, no credit card).\n\n**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - ten requests a minute and a hundred a day per IP address.",
+    "description": "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the Starter plan, which is free until further notice (300 verifications a day, no credit card).\n\n**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - ten requests a minute, a hundred a day and fifteen different email domains a day, per IP address.\n\n**What the allowance limits.** The daily allowance is the limit: a plan may aim at as many different mail servers as it has verifications. We talk to at most 105 mail servers at the same time (100 for paying accounts, 5 for the free validator), and the checks in a list run side by side inside that ceiling, so a large job finishes quickly without flooding anybody's mail server.",
     "termsOfService": "https://cleanmail.dev/terms.html",
     "contact": {
       "name": "CleanMail support",
@@ -93,6 +93,32 @@
                   "$ref": "#/components/schemas/VerifyResult"
                 }
               }
+            },
+            "headers": {
+              "X-RateLimit-Limit": {
+                "description": "The daily allowance of this plan.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "How much of the daily allowance is left.",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Cost": {
+                "description": "What this check cost: 1 for an answer, 0 when the mail server did not answer. You only pay for answers.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "How many seconds to wait before asking again. Present when the reason is 'busy'.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
             }
           },
           "400": {
@@ -146,11 +172,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -275,11 +309,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -313,7 +355,7 @@
           "Verification"
         ],
         "summary": "Verify up to 500 addresses in one request",
-        "description": "With `options.webhookId` the batch runs in the background and the response returns immediately with a batch id. Without it the request waits and returns a summary.",
+        "description": "With `options.webhookId` the batch runs in the background and the response returns immediately with a batch id. Without it the request waits and returns a summary.\n\nThe batch id of a background batch is also the job id: `GET /api/batch/status/{batchId}` shows how the batch went and `GET /api/batch/download/{batchId}` returns the results as a CSV, so the results are still reachable when the callback could not be delivered.",
         "operationId": "verifyBatch",
         "security": [
           {
@@ -379,6 +421,9 @@
                     },
                     "disposable": {
                       "type": "integer"
+                    },
+                    "webhookId": {
+                      "type": "string"
                     }
                   }
                 }
@@ -436,11 +481,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -474,7 +527,7 @@
           "Free"
         ],
         "summary": "Verify one address without an API key",
-        "description": "The free demo path. No API key is needed. It is rate limited to 10 requests per minute and 100 requests per day per IP address, and it never reports catch-all detection.\n\nThe address is not stored: it is replaced by a keyed one-way hash. The domain, the result, the IP address and the flags are kept for operational filtering.",
+        "description": "The free demo path. No API key is needed. It is rate limited to 10 requests per minute, 100 requests per day and 15 different email domains per day, per IP address, and it never reports catch-all detection.\n\nThe address is not stored: it is replaced by a keyed one-way hash. The domain, the result, the IP address and the flags are kept for operational filtering.",
         "operationId": "demoVerifyEmail",
         "security": [],
         "requestBody": {
@@ -511,7 +564,7 @@
             }
           },
           "429": {
-            "description": "Rate limited - ten per minute, or one hundred per day, per IP address.",
+            "description": "Rate limited - ten per minute, one hundred per day, or fifteen different email domains a day, per IP address. The domain limit answers with the code RATE_LIMIT_DOMAINS.",
             "content": {
               "application/json": {
                 "schema": {
@@ -627,11 +680,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -802,11 +863,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -902,13 +971,36 @@
                             "type": "integer"
                           },
                           "calls": {
-                            "type": "integer"
+                            "type": "integer",
+                            "description": "Deliveries that landed: the receiver answered 2xx."
+                          },
+                          "attempts": {
+                            "type": "integer",
+                            "description": "Deliveries tried, successful or not. attempts = calls + failures."
+                          },
+                          "failures": {
+                            "type": "integer",
+                            "description": "Deliveries that did not succeed."
                           },
                           "lastCall": {
                             "type": [
                               "integer",
                               "null"
                             ]
+                          },
+                          "lastStatus": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "description": "The HTTP status of the last attempt, or null when there was no answer."
+                          },
+                          "lastError": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "Why the last attempt failed, or null after a success."
                           }
                         }
                       }
@@ -969,11 +1061,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1007,7 +1107,7 @@
           "Webhooks"
         ],
         "summary": "Register a webhook",
-        "description": "CleanMail POSTs the finished batch to this URL when a batch that names this webhook id completes.",
+        "description": "CleanMail POSTs the finished batch to this URL when a batch that names this webhook id completes.\n\nOnly a batch sent to `POST /api/verify/batch` names a webhook; the CSV upload path does not call a webhook.\n\nThe callback is delivered by CleanMail, from our own network, so the URL has to be reachable from the internet. A URL that points at a loopback, private or link-local address, or at a name like localhost, is refused with 400 PRIVATE_URL. A URL that is not a usable http/https URL, or that carries a username and password, is refused with 400 INVALID_URL.",
         "operationId": "registerWebhook",
         "security": [
           {
@@ -1056,7 +1156,7 @@
             }
           },
           "400": {
-            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "description": "The callback URL was refused: INVALID_URL when it is not a usable http/https URL, PRIVATE_URL when it points at a loopback, private or link-local address.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1106,11 +1206,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1227,11 +1335,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1265,7 +1381,7 @@
           "Batch"
         ],
         "summary": "Upload a CSV of addresses",
-        "description": "Accepts a multipart upload with a CSV file. The job runs in the background and the results are emailed to the account that owns the API key.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.",
+        "description": "Accepts a multipart upload with a CSV file. The job runs in the background and the results are emailed to the account that owns the API key.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.\n\nThis path does not call a webhook. A job is followed with `GET /api/batch/status/{jobId}` and collected with `GET /api/batch/download/{jobId}`.",
         "operationId": "uploadBatch",
         "security": [
           {
@@ -1365,11 +1481,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1513,11 +1637,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1662,11 +1794,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1853,11 +1993,287 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batch/jobs/{jobId}": {
+      "delete": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Delete one of this key's batch jobs",
+        "description": "Removes the job and the files it owns, including the results CSV. The usage history is kept: it is the record of what was verified and it is what the daily quota is counted from.\n\nA job that is still running cannot be deleted. Cancel it first, then delete it.",
+        "operationId": "deleteBatchJob",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The job was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "deleted": {
+                      "type": "string"
+                    },
+                    "filesRemoved": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batch/jobs": {
+      "delete": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Delete every finished job on this key",
+        "description": "Removes every job of this key that is not still running, together with their results files. Jobs that are still running are left alone and counted in `skipped`.\n\nThe usage history is kept.",
+        "operationId": "deleteBatchJobs",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The jobs were deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "deleted": {
+                      "type": "integer"
+                    },
+                    "skipped": {
+                      "type": "integer"
+                    },
+                    "jobIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -1891,7 +2307,7 @@
           "Account"
         ],
         "summary": "Create an account",
-        "description": "Creates the account, sends a verification code to the address and returns the API key straight away. New accounts start on the Starter plan, which is free until further notice.",
+        "description": "Creates the account and emails a six digit confirmation code to the address. The account cannot sign in and its API key is refused until that code is confirmed, so nobody can hold an account for an address they do not own. New accounts start on the Starter plan, which is free until further notice.",
         "operationId": "signup",
         "security": [],
         "requestBody": {
@@ -1920,7 +2336,7 @@
         },
         "responses": {
           "200": {
-            "description": "The account was created.",
+            "description": "The account was created and a code was sent. The API key is emailed once the code is confirmed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1932,11 +2348,14 @@
                     "message": {
                       "type": "string"
                     },
-                    "apiKey": {
-                      "type": "string"
-                    },
                     "emailSent": {
                       "type": "boolean"
+                    },
+                    "requiresVerification": {
+                      "type": "boolean"
+                    },
+                    "userId": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -1944,7 +2363,7 @@
             }
           },
           "409": {
-            "description": "That address is already registered.",
+            "description": "That address is already registered. The comparison ignores case, so one mailbox is one account.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1955,6 +2374,16 @@
           },
           "400": {
             "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many signups from this connection or for this address. Try again later.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1982,6 +2411,7 @@
           "Account"
         ],
         "summary": "Confirm an account with the emailed code",
+        "description": "Confirms the address and then emails the API key to it. The code is valid for ten minutes and five wrong guesses throw it away - ask for a new one after that.",
         "operationId": "verifyAccount",
         "security": [],
         "requestBody": {
@@ -2077,11 +2507,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2115,7 +2553,7 @@
           "Account"
         ],
         "summary": "Log in",
-        "description": "Returns the account, its API keys, a session token and the usage counters. The session token is what the dashboard sends as `X-Session-Token`.",
+        "description": "Returns the account, its API keys, a session token and the usage counters. The session token is what the dashboard sends as `X-Session-Token`. An account that has not confirmed its email address is refused with 403 and the code `EMAIL_NOT_VERIFIED`.",
         "operationId": "login",
         "security": [],
         "requestBody": {
@@ -2236,11 +2674,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2274,7 +2720,7 @@
           "Account"
         ],
         "summary": "Send the confirmation code again",
-        "description": "Sends a fresh confirmation code to the address. The code is valid for ten minutes.",
+        "description": "Sends a fresh confirmation code to the address. The code is valid for ten minutes. One code a minute per address, so this cannot be used to flood somebody's inbox.",
         "operationId": "resendCode",
         "security": [],
         "requestBody": {
@@ -2366,11 +2812,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2496,11 +2950,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2634,11 +3096,19 @@
             }
           },
           "429": {
-            "description": "Rate limited - either the per-second limiter or the daily quota was reached.",
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
                 }
               }
             }
@@ -2701,6 +3171,631 @@
           },
           "401": {
             "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/api-key": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "The signed-in account's API key",
+        "description": "The active API key of the signed-in account. This is the way back for a customer who lost the key. Takes the session token from POST /auth/login, not an API key. The answer is never cached.",
+        "operationId": "getApiKey",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The key. apiKey is null when the account has no active key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "apiKey": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "keyId": {
+                      "type": "integer"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/resend-key": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Send the API key to the address on the account",
+        "description": "Emails the account's active API key to the address on the account. Capped at three sends an hour, counted in the database so every worker shares the same allowance. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "resendApiKey",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The key was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The key could not be sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/rotate-key": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Rotate the API key",
+        "description": "Deactivates the current key and creates a new one. The new key is returned once and is also emailed to the address on the account. The old key stops working immediately, so anything using it will break. The current password is required. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "rotateApiKey",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new key. It is shown once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "apiKey": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/change-password": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Change the password",
+        "description": "Changes the password of the signed-in account. The current password is required and the new password must be at least 8 characters. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "changePassword",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The password was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/profile": {
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Ask for a new email address",
+        "description": "Starts a change of address. The current password is required. A 6 digit code is sent to the NEW address and the old address stays on the account until that code is confirmed with POST /auth/profile/confirm. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "startProfileUpdate",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The code was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "requiresConfirmation": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That address already has an account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter or the daily quota was reached. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The confirmation code could not be sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/profile/confirm": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Confirm the new email address",
+        "description": "Finishes a change of address with the 6 digit code that was sent to the new address. The code expires after 30 minutes and five wrong guesses throw it away. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "confirmProfileUpdate",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The address was changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/export": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Everything we hold about the account",
+        "description": "The account details, the API keys, the verification history, the batch jobs, the webhooks, the billing record and the log of the emails sent to this account, as a JSON file. Takes the session token from POST /auth/login, not an API key. The answer is never cached.",
+        "operationId": "exportAccount",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The export.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exportedAt": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    "apiKeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "usageHistory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "batchJobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "webhooks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "billing": {
+                      "type": "object",
+                      "properties": {}
+                    },
+                    "emailsSent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/account": {
+      "delete": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Delete the account and its data",
+        "description": "Removes the account, its API keys, its verification history, its batch jobs, the files behind those jobs, its webhooks, its billing record and the log of the emails sent to it. The current password is required and the body has to carry confirm: DELETE. Takes the session token from POST /auth/login, not an API key.",
+        "operationId": "deleteAccount",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account was deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "filesRemoved": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2785,6 +3880,130 @@
           },
           "500": {
             "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/portal": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "A link to the Paddle customer portal",
+        "description": "Links that sign the account into Paddle's customer portal, where the customer can see the subscription, update the payment method, cancel with the cancellation flow and download the invoices. Takes the session token from POST /auth/login, not an API key. The links are signed by Paddle and point at this customer's own subscription. It needs the Paddle API key on the server: when that key is not configured the answer is 503 with code BILLING_PORTAL_UNAVAILABLE, and 404 with code NO_SUBSCRIPTION when the account has never had a subscription.",
+        "operationId": "getBillingPortal",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The portal links.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "type": "string"
+                    },
+                    "subscription": {
+                      "type": "object",
+                      "properties": {
+                        "subscriptionId": {
+                          "type": "string"
+                        },
+                        "plan": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "nextBilledAt": {
+                          "type": "string"
+                        },
+                        "scheduledAction": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "scheduledAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "urls": {
+                      "type": "object",
+                      "properties": {
+                        "overview": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "viewSubscription": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "cancelSubscription": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "updatePaymentMethod": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "plan",
+                    "urls"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2921,13 +4140,27 @@
           },
           "reason": {
             "type": "string",
-            "examples": [
-              "valid",
+            "enum": [
+              "busy",
+              "disposable",
+              "error",
               "invalid",
               "risky",
+              "spam_trap",
               "unknown",
-              "spam_trap"
-            ]
+              "valid"
+            ],
+            "examples": [
+              "busy",
+              "disposable",
+              "error",
+              "invalid",
+              "risky",
+              "spam_trap",
+              "unknown",
+              "valid"
+            ],
+            "description": "Why the answer is what it is. 'valid' and 'invalid' are facts about the mailbox. 'disposable' means the domain is on the disposable-domain list, and 'spam_trap' means the address is a known probe - both are answers, so both are charged. 'risky' means the mailbox exists but the signals around it are poor. 'busy' means the mail server asked us to come back later (421/450/451/452) and nobody answered about the mailbox - ask again after retryAfterSeconds. 'unknown' means we got no answer at all, and 'error' means the check itself failed. A 'busy' or 'unknown' check is not charged: you only pay for answers."
           },
           "details": {
             "type": [
@@ -2968,6 +4201,13 @@
               "null"
             ],
             "description": "The SMTP response code, when one was received."
+          },
+          "retryAfterSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "How many seconds to wait before asking again. Only present when the reason is 'busy'."
           },
           "isDisposable": {
             "type": "boolean",

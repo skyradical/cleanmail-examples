@@ -5,11 +5,17 @@ the domain accept mail, and does the mailbox exist — and whether the domain be
 
 - **API:** <https://cleanmail.dev>
 - **Docs:** <https://cleanmail.dev/docs.html>
-- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 25 paths) · also served at
+- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 36 paths) · also served at
   <https://cleanmail.dev/openapi.json>
 - **Postman:** [`postman_collection.json`](postman_collection.json) ·
   <https://cleanmail.dev/postman_collection.json>
 - **SDK:** `npm install cleanmail-sdk` — <https://www.npmjs.com/package/cleanmail-sdk>
+
+> The copies of the description in this repository are checked against the ones the server
+> actually serves, on every push — `node examples/spec-drift-check.mjs`. They drifted once
+> (the copy here was 25 paths while the server served 36), and a stale copy is worse than no
+> copy. If that check fails, copy the file from <https://cleanmail.dev/openapi.json> over the
+> one here and commit it.
 
 ---
 
