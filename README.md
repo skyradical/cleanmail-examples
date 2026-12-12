@@ -5,7 +5,7 @@ the domain accept mail, and does the mailbox exist — and whether the domain be
 
 - **API:** <https://cleanmail.dev>
 - **Docs:** <https://cleanmail.dev/docs.html>
-- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 36 paths) · also served at
+- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 39 paths) · also served at
   <https://cleanmail.dev/openapi.json>
 - **Postman:** [`postman_collection.json`](postman_collection.json) ·
   <https://cleanmail.dev/postman_collection.json>
@@ -50,8 +50,9 @@ A real response, captured from the live API:
   "domainAge": 226,
   "verificationTime": 1679,
   "isCatchall": false,
-  "dailyUsage": 6,
-  "dailyLimit": 1500
+  "creditsUsed": 6,
+  "creditsBalance": 1494,
+  "monthlyCredits": 1500
 }
 ```
 
@@ -63,17 +64,19 @@ Starter or above.
 
 ## Plans
 
-| Plan | Price | Verifications per day | Rate limit, one address (per worker) | Rate limit, batch (per worker) |
+| Plan | Price | Credits a month | Rate limit, one address (per worker) | Rate limit, batch (per worker) |
 |---|---|---|---|---|
-| Free | $0 | 50 | 1/s, burst 3 | 5/s, burst 20 |
-| Starter | $9 — **free until further notice** for new accounts | 300 | 2/s, burst 5 | 10/s, burst 50 |
-| Pro | $39 | 1,500 | 3/s, burst 10 | 25/s, burst 100 |
-| Business | $99 | 5,000 | 20/s, burst 50 | 50/s, burst 200 |
-| Enterprise | $199 | 20,000 | 20/s, burst 50 | 50/s, burst 200 |
+| Free | $0 | 1,500 | 1/s, burst 3 | 5/s, burst 20 |
+| Starter | $9 — **free until further notice** for new accounts | 9,000 | 2/s, burst 5 | 10/s, burst 50 |
+| Pro | $39 | 45,000 | 3/s, burst 10 | 25/s, burst 100 |
+| Business | $99 | 150,000 | 20/s, burst 50 | 50/s, burst 200 |
+| Enterprise | $199 | 600,000 | 20/s, burst 50 | 50/s, burst 200 |
 
 A batch takes up to 500 addresses inline, or 5,000 rows per CSV upload, on every plan.
-The daily allowance resets at midnight **Europe/Berlin**. The service runs four workers, so the
-effective rate limit is four times the table above. New accounts start on Starter, free until
+The allowance is a credit balance: each plan is granted its credits once every 30 days, what
+is left rolls over (up to two months' worth), and only a check that answered costs a credit -
+an answer from the cache, or a check the mail server never answered, is free. The service runs
+four workers, so the effective rate limit is four times the table above. New accounts start on Starter, free until
 further notice — no card, no trial countdown.
 
 ## Quick start
@@ -197,8 +200,8 @@ List your registrations with `GET /api/webhooks` and remove one with
 - **The reasons come with the verdict.** `reason`, `riskScore`, `riskLevel`, DMARC and SPF
   policy, domain age, and the disposable / role-account / spam-trap / catch-all signals are in
   the same response — not a separate paid report.
-- **The allowance is generous and it is published.** 5,000 verifications a day on Business,
-  20,000 on Enterprise, and the rate limit is stated in the table above rather than discovered
+- **The allowance is generous and it is published.** 150,000 verifications a month on Business,
+  600,000 on Enterprise, and the rate limit is stated in the table above rather than discovered
   by getting a 429.
 - **Nothing to integrate before you can look.** The OpenAPI description, this repository, the
   Postman collection and the typed SDK are all published today.
