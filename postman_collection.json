@@ -757,6 +757,74 @@
       ]
     },
     {
+      "name": "Extraction",
+      "item": [
+        {
+          "name": "Pull the addresses out of a text",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "extract"
+              ]
+            },
+            "description": "Read the email addresses out of a block of text. Free - it spends no credit and settles nothing.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"jane@example.com and john@example.org\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Pull the addresses out of a text, no key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/demo/extract",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "demo",
+                "extract"
+              ]
+            },
+            "description": "The key-free lane used by the public extractor page. Limited per network.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"jane@example.com and john@example.org\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Billing",
       "item": [
         {

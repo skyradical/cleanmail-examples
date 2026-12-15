@@ -59,25 +59,33 @@ A real response, captured from the live API:
 One response carries the verdict **and the reasons** — disposable, role-account, free-provider,
 spam-trap, catch-all, greylisted, DMARC and SPF policy, domain age — plus a `reason`, a
 `riskScore` and a `riskLevel`, so a signup form can decide what to do instead of only guessing
-yes or no. `catch-all` detection needs the Pro plan or above; `role-account` detection needs
+yes or no. `catch-all` detection runs on every paid plan on the single-address endpoint, and
+the field is absent (not `false`) when the domain was not probed; `role-account` detection needs
 Starter or above.
 
 ## Plans
 
 | Plan | Price | Credits a month | Rate limit, one address (per worker) | Rate limit, batch (per worker) |
 |---|---|---|---|---|
-| Free | $0 | 1,500 | 1/s, burst 3 | 5/s, burst 20 |
-| Starter | $9 — **free until further notice** for new accounts | 9,000 | 2/s, burst 5 | 10/s, burst 50 |
+| Free | $0 | 1,500 (50 a day, nothing carries over) | 1/s, burst 3 | 5/s, burst 20 |
+| Starter | $9/mo | 9,000 | 2/s, burst 5 | 10/s, burst 50 |
 | Pro | $39 | 45,000 | 3/s, burst 10 | 25/s, burst 100 |
 | Business | $99 | 150,000 | 20/s, burst 50 | 50/s, burst 200 |
 | Enterprise | $199 | 600,000 | 20/s, burst 50 | 50/s, burst 200 |
 
 A batch takes up to 500 addresses inline, or 5,000 rows per CSV upload, on every plan.
-The allowance is a credit balance: each plan is granted its credits once every 30 days, what
-is left rolls over (up to two months' worth), and only a check that answered costs a credit -
+The allowance is a credit balance: each plan is granted its credits once every 30 days, and on
+the paid plans what is left rolls over (up to two months' worth). The free plan does not roll
+over: it allows 50 a day and starts each month with exactly its grant. Only a check that
+answered costs a credit -
 an answer from the cache, or a check the mail server never answered, is free. The service runs
-four workers, so the effective rate limit is four times the table above. New accounts start on Starter, free until
-further notice — no card, no trial countdown.
+four workers, so the effective rate limit is four times the table above.
+**New accounts start on the free plan** — 50 verifications a day, up to 1,500 a
+month, no credit card. Starter is $9/mo and buys 9,000 a month.
+
+A one-off top-up pack is also available: **4,000 extra credits for $5**. It is not a
+subscription — it never renews and it is never charged again, the bought credits never expire,
+and they are spent after the monthly allowance. The monthly allowance is always spent first.
 
 ## Quick start
 
@@ -205,7 +213,7 @@ List your registrations with `GET /api/webhooks` and remove one with
   by getting a 429.
 - **Nothing to integrate before you can look.** The OpenAPI description, this repository, the
   Postman collection and the typed SDK are all published today.
-- **No sales call.** Starter is free until further notice; every plan above is self-serve.
+- **No sales call.** Every plan above is self-serve.
 
 ## Links
 

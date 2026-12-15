@@ -4,7 +4,7 @@
     "title": "CleanMail API",
     "version": "2.1.0",
     "summary": "Email verification for developers.",
-    "description": "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the Starter plan, which is free until further notice (300 verifications a day, no credit card).\n\n**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - ten requests a minute, a hundred a day and fifteen different email domains a day, per IP address.\n\n**What the allowance limits.** The monthly allowance is the limit: a plan may aim at as many different mail servers as it has verifications. We talk to at most 160 mail servers at the same time (155 for paying accounts, 5 for the free validator), and the checks in a list run side by side inside that ceiling, so a large job finishes quickly without flooding anybody's mail server. A check that waits more than 30 seconds for a place is answered 'busy' and is not charged.",
+    "description": "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the free plan: 50 verifications a day, up to 1,500 a month, and nothing carries over.\n\n**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - ten requests a minute, a hundred a day and fifteen different email domains a day, per IP address.\n\n**The plans.** Free: 1,500 credits a month, fifty a day, nothing carries over. Starter: 9,000 a month, $9. Pro: 45,000, $39. Business: 150,000, $99. Enterprise: 600,000, $199. The credits are granted once every 30 days; on the paid plans the unused ones roll over, and the balance may hold two monthly grants at most. A check that reaches a verdict spends one credit - a check that did not answer, or that came from the verdict cache, gives the credit back. The answer carries `creditsUsed`, `creditsBalance` and `monthlyCredits`.\n\n**What the allowance limits.** The monthly allowance is the limit: a plan may aim at as many different mail servers as it has verifications. We talk to at most 160 mail servers at the same time (155 for paying accounts, 5 for the free validator), and the checks in a list run side by side inside that ceiling, so a large job finishes quickly without flooding anybody's mail server. A check that waits more than 30 seconds for a place is answered 'busy' and is not charged.",
     "termsOfService": "https://cleanmail.dev/terms.html",
     "contact": {
       "name": "CleanMail support",
@@ -163,7 +163,7 @@
             }
           },
           "429": {
-            "description": "Rate limited, or the monthly credit allowance is used up.",
+            "description": "Rate limited, or the monthly credit allowance is used up (the code CREDITS_EXHAUSTED; the free plan's fifty credits a day run out first, with the code DAILY_CAP_REACHED).",
             "content": {
               "application/json": {
                 "schema": {
@@ -695,6 +695,240 @@
         }
       }
     },
+    "/api/extract": {
+      "post": {
+        "tags": [
+          "Extraction"
+        ],
+        "summary": "Pull the email addresses out of a file or a block of text",
+        "description": "Reads the addresses out of text the customer has - a CSV, a text export, a spreadsheet saved as text - and answers with the addresses and the counts that describe them. The text is sent in one of two ways: as a file in the `file` field of a multipart form, or as `{\"text\": \"...\"}` in a JSON body.\n\nThis call costs nothing. It makes no mail-server request and it settles nothing, so by the rule the service keeps - only a settled answer is worth a credit - it spends no credit and it does not touch the free plan's daily cap. A customer whose credits are used up may still clean their list. The answer says so in the `X-Cost` header and in the `cost` field.\n\nIt does NOT verify. An address it returns has not been checked; it is only an address that was found in the text. To check them, post the `emails` array to POST /api/verify/batch - that call is the one that spends credits.\n\nIt does not fetch anything either: there is no URL to fetch, only text the customer has. A file may be up to 0MB and a pasted text up to 2mb, and at most 1,000,000 characters of it are read, and at most 250,000 addresses are returned.\n\nThe counts describe the whole text, not only the part that was returned: `total_matches` is every address-shaped thing found, `unique_count` is how many are different, `duplicates` is how many were seen again, `unusable` is how many matched the shape but were not addresses, `domains_found` is how many different domains they are on, and `top_domains` names the busiest ten. `truncated` is true when the text was longer than the limit that was read.",
+        "operationId": "extractEmails",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to read the addresses out of."
+                  },
+                  "deduplicate": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "When true, an address seen twice is listed once. The counts still say how many times it appeared."
+                  },
+                  "lowercase": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "When true, addresses are lowercased."
+                  },
+                  "exclude_disposable": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "When true, addresses on throwaway mail providers are left out."
+                  },
+                  "exclude_free_provider": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "When true, addresses on free mail providers are left out."
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 250000,
+                    "description": "How many addresses to return. The counts still describe the whole text."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file to read. Up to 10MB. Any text file will do - the name of the file does not matter."
+                  },
+                  "deduplicate": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "lowercase": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "exclude_disposable": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "exclude_free_provider": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 250000
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The addresses found, and the counts that describe them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "How many addresses are in the answer."
+                    },
+                    "emails": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "description": "The addresses, in the order they first appear. Post this to POST /api/verify/batch to check them."
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "total_matches": {
+                          "type": "integer"
+                        },
+                        "unique_count": {
+                          "type": "integer"
+                        },
+                        "duplicates": {
+                          "type": "integer"
+                        },
+                        "unusable": {
+                          "type": "integer"
+                        },
+                        "domains_found": {
+                          "type": "integer"
+                        },
+                        "top_domains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "domain": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "True when the text was longer than the limit that was read."
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "cost": {
+                      "type": "integer",
+                      "description": "Always 0. This call spends no credit."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nothing was sent, the text was empty, the file was not text, or the body could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No API key was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The key is not valid, the key is blocked, the account is blocked, or the account has not verified its email address yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The file is larger than 10MB, or the pasted text is larger than 2MB.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - 60 calls a minute for one key. A spent credit allowance does NOT refuse this call, because it costs nothing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/demo/verify": {
       "post": {
         "tags": [
@@ -760,6 +994,157 @@
         }
       }
     },
+    "/api/demo/extract": {
+      "post": {
+        "tags": [
+          "Free"
+        ],
+        "summary": "Pull the addresses out of a text without an API key",
+        "description": "The free demo path of the extractor, the one the public extractor page uses. No API key is needed. It is rate limited to about 30 requests a minute and 5,000 a day per IP address, it reads at most 1,000,000 characters of the text, and it spends no credit, because it settles nothing.\n\nIt finds the addresses and it does not check them. No mail server is contacted, so nothing in the answer says whether a mailbox exists. To check them, use POST /api/verify.",
+        "operationId": "demoExtractEmails",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "description": "The text to read the addresses out of."
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The addresses found, and the counts that describe them.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "description": "How many addresses are in the answer."
+                    },
+                    "emails": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "description": "The addresses, in the order they first appear. They have NOT been checked."
+                    },
+                    "stats": {
+                      "type": "object",
+                      "properties": {
+                        "total_matches": {
+                          "type": "integer"
+                        },
+                        "unique_count": {
+                          "type": "integer"
+                        },
+                        "duplicates": {
+                          "type": "integer"
+                        },
+                        "unusable": {
+                          "type": "integer"
+                        },
+                        "domains_found": {
+                          "type": "integer"
+                        },
+                        "top_domains": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "domain": {
+                                "type": "string"
+                              },
+                              "count": {
+                                "type": "integer"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean",
+                      "description": "True when the text was longer than the limit that was read."
+                    },
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "bytes": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "cost": {
+                      "type": "integer",
+                      "description": "Always 0. This call spends no credit."
+                    },
+                    "demo": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the text is missing or empty.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - about 30 a minute or 5,000 a day, per IP address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable - the service can be paused for maintenance (the code SERVICE_MAINTENANCE). A paused answer carries a Retry-After header.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "tags": [
@@ -797,6 +1182,20 @@
                         "integer",
                         "null"
                       ]
+                    },
+                    "creditsTopup": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The credits that were bought apart from a plan. They are in their own pile, they never expire, and they are spent after the monthly allowance."
+                    },
+                    "creditsAvailable": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "What the account can still spend: the monthly balance plus the bought credits."
                     },
                     "creditsKnown": {
                       "type": "boolean"
@@ -1128,7 +1527,249 @@
         }
       }
     },
+    "/api/support/status": {
+      "get": {
+        "tags": [
+          "Support"
+        ],
+        "summary": "The machine-readable health of the service",
+        "description": "Answers whether anything is open right now: `ok`, `degraded` or `down`, with the open alerts and when each was first and last seen.\n\nIt needs no API key and it returns no customer data - the alerts are about the service, not about the people using it. It is never cached, so the answer is about now. If the database cannot be reached the endpoint answers 503 and says so, rather than reporting that everything is fine when it cannot see.",
+        "operationId": "supportStatus",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "What is open right now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "degraded",
+                        "down"
+                      ]
+                    },
+                    "checkedAt": {
+                      "type": "string"
+                    },
+                    "alertCount": {
+                      "type": "integer"
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The status endpoint could not reach the database, so it cannot say the service is fine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/support/status.txt": {
+      "get": {
+        "tags": [
+          "Support"
+        ],
+        "summary": "The same health answer, as plain text",
+        "description": "One line for a log or a ping that only reads text: `ok - nothing is open`, or the open alerts one per line. The same answer as GET /api/support/status, in a shape a shell script can read.\n\nIt needs no API key and it returns no customer data.",
+        "operationId": "supportStatusText",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The health of the service, as plain text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The status endpoint could not reach the database, so it cannot say the service is fine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/status": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Whether the GitHub sign-in door is open",
+        "description": "Answers whether a customer may sign in with GitHub on this deployment. The server has to be configured for it first, so a client asks this endpoint and only shows the GitHub button when the answer says the door is open - the button is never rendered and then taken away.\n\nIt needs no API key.",
+        "operationId": "githubAuthStatus",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Whether GitHub sign-in is available here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "clientId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Start a sign-in with GitHub (the browser is redirected to GitHub)",
+        "description": "Redirects the browser to GitHub, which asks the customer to allow the sign-in, and then sends the browser back to /auth/github/callback. It is a browser route, not an API call: a client follows the redirect rather than reading a body.\n\nThe state is single-use and short-lived. It needs no API key, but it is refused when the deployment has no GitHub sign-in configured.",
+        "operationId": "githubAuthStart",
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "The browser is redirected to GitHub.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GitHub sign-in is not configured on this deployment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/github/callback": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Finish a sign-in with GitHub (the browser is redirected back)",
+        "description": "The route GitHub sends the browser back to. It reads the one-time state, exchanges the code for the account, links the GitHub identity to the matching CleanMail account, and then hands the browser a session.\n\nThe token rides in the URL fragment, not in the query string, so it does not land in a server log or in the browser's history. The state is single-use: a callback that arrives twice is refused the second time.\n\nIt needs no API key.",
+        "operationId": "githubAuthCallback",
+        "security": [],
+        "responses": {
+          "302": {
+            "description": "The browser is redirected to the signed-in page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The state was missing, unknown or already used.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "GitHub sign-in is not configured on this deployment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/.well-known/search": {
+      "post": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Search the published documentation, with the question in the body",
+        "description": "The QUERY method of the Search for Agents endpoint: the question travels in the request body, as plain text or as `{\"q\": \"...\"}`, and the answer is the same matching passages the GET form returns.\n\nIt is a read-only lookup over an in-memory index of the published pages: it writes nothing, touches no database, and needs no API key. The question may be at most 200 characters, and the answer holds up to 8 passages.",
+        "operationId": "searchDocsPost",
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The matching passages, as Markdown or as JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body was not a question the endpoint could read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "Search"
@@ -2692,7 +3333,7 @@
           "Account"
         ],
         "summary": "Create an account",
-        "description": "Creates the account and emails a six digit confirmation code to the address. The account cannot sign in and its API key is refused until that code is confirmed, so nobody can hold an account for an address they do not own. New accounts start on the Starter plan, which is free until further notice.",
+        "description": "Creates the account and emails a six digit confirmation code to the address. The account cannot sign in and its API key is refused until that code is confirmed, so nobody can hold an account for an address they do not own. New accounts start on the free plan, which allows 50 verifications a day, up to 1,500 a month, and nothing carries over. Starter is a paid plan.",
         "operationId": "signup",
         "security": [],
         "requestBody": {
@@ -4276,6 +4917,93 @@
         }
       }
     },
+    "/api/billing/topup": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "The bought credits of the signed-in account, and the price of one pack",
+        "description": "A credit pack is a ONE-OFF purchase of extra credits, apart from any plan: it is not a subscription, it does not renew, and it does not change the plan of the account. The bought credits are in their own pile, they never expire, they are spent after the monthly allowance, and the daily limit of a plan (the free plan's fifty a day) applies to the monthly allowance only. Any account can buy a pack, the free plan included. Takes the session token from POST /auth/login, not an API key. The balance is read without renewing the account.",
+        "operationId": "getBillingTopup",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The bought credits and the pack.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "topup": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "topupTotal": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "credits": {
+                      "type": "integer"
+                    },
+                    "priceUsd": {
+                      "type": "integer"
+                    },
+                    "priceId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "available": {
+                      "type": "boolean"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "plain": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "credits",
+                    "priceUsd",
+                    "available"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/billing/portal": {
       "get": {
         "tags": [
@@ -4696,6 +5424,14 @@
           "creditsBalance": {
             "type": "integer",
             "description": "The credits left in the monthly balance. Only on POST /api/verify."
+          },
+          "creditsTopup": {
+            "type": "integer",
+            "description": "The bought credits, in their own pile. They never expire and the daily limit of the plan does not apply to them. Only on POST /api/verify."
+          },
+          "creditsAvailable": {
+            "type": "integer",
+            "description": "What the account can still spend: the monthly balance plus the bought credits. Only on POST /api/verify."
           },
           "monthlyCredits": {
             "type": "integer",
