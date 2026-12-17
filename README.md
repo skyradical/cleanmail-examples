@@ -5,7 +5,7 @@ the domain accept mail, and does the mailbox exist — and whether the domain be
 
 - **API:** <https://cleanmail.dev>
 - **Docs:** <https://cleanmail.dev/docs.html>
-- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 39 paths) · also served at
+- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 48 paths) · also served at
   <https://cleanmail.dev/openapi.json>
 - **Postman:** [`postman_collection.json`](postman_collection.json) ·
   <https://cleanmail.dev/postman_collection.json>
@@ -73,7 +73,8 @@ Starter or above.
 | Business | $99 | 150,000 | 20/s, burst 50 | 50/s, burst 200 |
 | Enterprise | $199 | 600,000 | 20/s, burst 50 | 50/s, burst 200 |
 
-A batch takes up to 500 addresses inline, or 5,000 rows per CSV upload, on every plan.
+A batch takes up to 500 addresses inline, or 100,000 rows per CSV upload, on every plan.
+The file itself may be up to 30 MB.
 The allowance is a credit balance: each plan is granted its credits once every 30 days, and on
 the paid plans what is left rolls over (up to two months' worth). The free plan does not roll
 over: it allows 50 a day and starts each month with exactly its grant. Only a check that

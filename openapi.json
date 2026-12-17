@@ -2288,7 +2288,7 @@
           "Batch"
         ],
         "summary": "Upload a CSV of addresses",
-        "description": "Accepts a multipart upload with a CSV file. The job runs in the background and the results are emailed to the account that owns the API key.\n\nEach address in the file uses one credit of the monthly allowance, the same as a single check. A job that runs out of allowance stops where it is and is reported as partial - the rows it did check are still downloadable.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.\n\nThis path does not call a webhook. A job is followed with `GET /api/batch/status/{jobId}` and collected with `GET /api/batch/download/{jobId}`.",
+        "description": "Accepts a multipart upload with a CSV file of at most 100,000 rows. The job runs in the background and the results are emailed to the account that owns the API key.\n\nEach address in the file uses one credit of the monthly allowance, the same as a single check. A job that runs out of allowance stops where it is and is reported as partial - the rows it did check are still downloadable.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.\n\nThis path does not call a webhook. A job is followed with `GET /api/batch/status/{jobId}` and collected with `GET /api/batch/download/{jobId}`.",
         "operationId": "uploadBatch",
         "security": [
           {
@@ -2959,6 +2959,151 @@
                   "properties": {
                     "success": {
                       "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/batch/recheck/{jobId}": {
+      "post": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Re-check the addresses that did not answer",
+        "description": "Starts a new job that checks ONLY the addresses of this job which did not get an answer. The addresses that already have an answer are not checked again and are not charged for again.\n\nA check that did not answer is free, so a re-check of an address that still does not answer costs nothing. An address that answers this time costs one credit of the monthly allowance, exactly like any other check.\n\nThe results file of the re-check holds the WHOLE original list: the answers that were already found are carried into it and the answers this run produced take their place. The new job says which job it is the re-check of.\n\nThe lane refuses with 400 NOTHING_TO_RECHECK when every address of the job already has an answer, with 400 NO_RESULTS when the job's results are no longer on the server, and with 409 RECHECK_RUNNING when a re-check of this job is already running.",
+        "operationId": "recheckBatchJob",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The re-check was started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "jobId": {
+                      "type": "string"
+                    },
+                    "recheckOf": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "carried": {
+                      "type": "integer"
                     },
                     "message": {
                       "type": "string"

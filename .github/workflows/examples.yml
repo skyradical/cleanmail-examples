@@ -60,6 +60,12 @@ jobs:
         # only trustworthy if something checks it against the original.
         run: node examples/spec-drift-check.mjs
 
+      - name: the drift guard is not vacuous
+        # A guard that always passes is worse than no guard. This plants six
+        # defects in a scratch copy of this repository and requires the
+        # guard to catch every one of them.
+        run: node examples/spec-drift-proof.mjs
+
       - name: the paid path needs the key
         if: env.CLEANMAIL_API_KEY == ''
         run: |
