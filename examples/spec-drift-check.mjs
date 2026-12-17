@@ -49,20 +49,39 @@ const canonical = (value) => {
   return JSON.stringify(value);
 };
 
+// A fetch that fails once is not proof that the copy has drifted - it is
+// proof that the network wobbled. The server is asked again before the
+// copy is called wrong, so a dropped connection cannot fail the build.
+const fetchWithRetry = async (url, attempts = 3) => {
+  let last = null;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) return { res, err: null };
+      return { res, err: null };
+    } catch (err) {
+      last = err;
+      await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+  return { res: null, err: last };
+};
+
 const served = {};
 for (const name of FILES) {
   const local = readFileSync(join(repo, name), 'utf8');
   let text;
-  try {
-    const res = await fetch(`${BASE}/${name}`, { signal: AbortSignal.timeout(30_000) });
+  {
+    const { res, err } = await fetchWithRetry(`${BASE}/${name}`);
+    if (err) {
+      fail(`${name}: the server could not be reached (${String(err).slice(0, 60)})`);
+      continue;
+    }
     if (!res.ok) {
       fail(`${name}: the server answered ${res.status}`);
       continue;
     }
     text = await res.text();
-  } catch (err) {
-    fail(`${name}: the server could not be reached (${String(err).slice(0, 60)})`);
-    continue;
   }
   if (canonical(JSON.parse(local)) === canonical(JSON.parse(text))) {
     pass(`${name} is the same as the one the server serves`);
