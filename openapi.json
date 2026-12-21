@@ -2793,13 +2793,158 @@
         }
       }
     },
+    "/api/batch/ticket": {
+      "post": {
+        "tags": [
+          "Batch"
+        ],
+        "summary": "Make a short-lived download ticket",
+        "description": "Returns a ticket that stands in for the API key in a download link. The key itself never goes into a URL: a key in a URL ends up in the access log, in the browser history and in the Referer header of the next request. The ticket is signed by the server, is good for one job only and expires after five minutes. Use it as `?ticket=` on `/api/batch/download/{jobId}` and `/api/batch/skipped/{jobId}`. The key must be sent in the `X-API-Key` header - a ticket request is a request, not a link.",
+        "operationId": "createBatchDownloadTicket",
+        "security": [
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "jobId"
+                ],
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "description": "The job the ticket is for."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The ticket, and the moment it stops working.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "ticket": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/batch/skipped/{jobId}": {
       "get": {
         "tags": [
           "Batch"
         ],
         "summary": "Download the rows of a file that were skipped",
-        "description": "Returns a CSV file with every row of the uploaded file that could not be read as an address: the line number it had in the customer's own file, the row itself, and the reason it was skipped. These rows are not checked and not charged for. The file is written when the job is uploaded and never changes, so it can be downloaded while the job is still running. The key may also be given as a `key` query parameter.",
+        "description": "Returns a CSV file with every row of the uploaded file that could not be read as an address: the line number it had in the customer's own file, the row itself, and the reason it was skipped. These rows are not checked and not charged for. The file is written when the job is uploaded and never changes, so it can be downloaded while the job is still running. The key may also be given as a `key` query parameter. A browser should ask `/api/batch/ticket` for a ticket and use that instead, so the key does not end up in the URL.",
         "operationId": "downloadBatchSkipped",
         "security": [
           {
@@ -2866,7 +3011,7 @@
           "Batch"
         ],
         "summary": "Download the results of a finished job",
-        "description": "Returns the results as a CSV file. The key may also be given as a `key` query parameter, which is what the emailed download link uses.",
+        "description": "Returns the results as a CSV file. The key may also be given as a `key` query parameter, which is what the emailed download link uses. A browser should ask `/api/batch/ticket` for a ticket and use that instead, so the key does not end up in the URL.",
         "operationId": "downloadBatchResults",
         "security": [
           {
@@ -4582,7 +4727,7 @@
           "Account"
         ],
         "summary": "Change the password",
-        "description": "Changes the password of the signed-in account. The current password is required and the new password must be at least 8 characters. Takes the session token from POST /auth/login, not an API key.",
+        "description": "Changes the password of the signed-in account. The current password is required and the new password must be at least 8 characters. Takes the session token from POST /auth/login, not an API key.\n\nChanging the password signs the account out everywhere else: every session token issued before the change stops working, on this device and on every other device. The device that made the change is given a fresh token in the answer, so the tab that made the change stays signed in.",
         "operationId": "changePassword",
         "security": [
           {
@@ -4591,7 +4736,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The password was changed.",
+            "description": "The password was changed. The other sessions were ended; sessionToken is the fresh token for this device.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4601,6 +4746,9 @@
                       "type": "boolean"
                     },
                     "message": {
+                      "type": "string"
+                    },
+                    "sessionToken": {
                       "type": "string"
                     }
                   }
@@ -4620,6 +4768,61 @@
           },
           "401": {
             "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Sign out, and end the session on the server",
+        "description": "Ends the session on the server. Every session token of the account issued before this moment stops working - on this device and on every other device - so a copy of the token cannot be used afterwards.\n\nThe token goes in the X-Session-Token header or in the body as `token`. The answer is the same whether the token was known or not, so a caller cannot use this route to find out whether a token is good.\n\nThis is not an API key route: it takes the session token from POST /auth/login.",
+        "operationId": "logout",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The session was ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
             "content": {
               "application/json": {
                 "schema": {
