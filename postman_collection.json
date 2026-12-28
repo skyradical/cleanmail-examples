@@ -277,7 +277,7 @@
                 "verify"
               ]
             },
-            "description": "No API key. Ten per minute, a hundred per day and fifteen different email domains a day, per IP address.",
+            "description": "No API key. 10 per minute, 50 per day and 15 different email domains a day, per IP address.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"user@example.com\"\n}"
@@ -909,6 +909,50 @@
               ]
             },
             "description": "Links into Paddle's customer portal, where the customer can update the card, cancel and download the invoices. It needs the Paddle API key on the server, so it answers 503 with code BILLING_PORTAL_UNAVAILABLE when that key is not configured.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Start a checkout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Session-Token",
+                "value": "{{sessionToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"plan\": \"pro\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/billing/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "billing",
+                "checkout"
+              ]
+            },
+            "description": "Starts a purchase for the logged-in account and answers with a Paddle checkout URL. Name the plan (starter, pro, business, enterprise) or ask for the credit pack with {\"pack\": true}. The server chooses the price, so a price is never taken from the caller. The card is typed on Paddle's page, never here: this endpoint never sees it, and the plan only changes when Paddle's signed webhook says the payment went through. A plan below the one the account is on is refused.",
             "auth": {
               "type": "noauth"
             }

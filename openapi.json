@@ -4,7 +4,12 @@
     "title": "CleanMail API",
     "version": "2.1.0",
     "summary": "Email verification for developers.",
-    "description": "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the free plan: 50 verifications a day, up to 1,500 a month, and nothing carries over.\n\n**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - ten requests a minute, a hundred a day and fifteen different email domains a day, per IP address.\n\n**The plans.** Free: 1,500 credits a month, fifty a day, nothing carries over. Starter: 9,000 a month, $9. Pro: 45,000, $39. Business: 150,000, $99. Enterprise: 600,000, $199. The credits are granted once every 30 days; on the paid plans the unused ones roll over, and the balance may hold two monthly grants at most. A check that reaches a verdict spends one credit - a check that did not answer, or that came from the verdict cache, gives the credit back. The answer carries `creditsUsed`, `creditsBalance` and `monthlyCredits`.\n\n**What the allowance limits.** The monthly allowance is the limit: a plan may aim at as many different mail servers as it has verifications. We talk to at most 160 mail servers at the same time (155 for paying accounts, 5 for the free validator), and the checks in a list run side by side inside that ceiling, so a large job finishes quickly without flooding anybody's mail server. A check that waits more than 30 seconds for a place is answered 'busy' and is not charged.",
+    "description": [
+      "CleanMail verifies whether an email address is deliverable, and whether the domain behind it is risky.\n\n**Getting a key.** Sign up at https://cleanmail.dev/app.html - the key is emailed to you and is usable straight away. New accounts start on the free plan: 100 verifications a day, up to 1,500 a month, and nothing carries over.\n\n",
+      "**Authentication.** Send your key in the `X-API-Key` header. Every endpoint except `/api/demo/verify`, `/api/features`, `/api/key/{key}` and `/health` needs it.\n\n**Free tier.** `POST /api/demo/verify` needs no key at all - 10 requests a minute, 50 a day and 15 different email domains a day, per IP address.\n\n",
+      "**The plans.** Free: 1,500 credits a month, 100 a day, nothing carries over. Starter: 9,000 a month, $9. Pro: 45,000, $39. Business: 150,000, $99. Enterprise: 600,000, $199. ",
+      "The credits are granted once every 30 days; on the paid plans the unused ones roll over, and the balance may hold two monthly grants at most. A check that reaches a verdict spends one credit - a check that did not answer, or that came from the verdict cache, gives the credit back. The answer carries `creditsUsed`, `creditsBalance` and `monthlyCredits`.\n\n**What the allowance limits.** The monthly allowance is the limit: a plan may aim at as many different mail servers as it has verifications. We talk to at most 160 mail servers at the same time (155 for paying accounts, 5 for the free validator), and the checks in a list run side by side inside that ceiling, so a large job finishes quickly without flooding anybody's mail server. A check that waits more than 30 seconds for a place is answered 'busy' and is not charged."
+    ],
     "termsOfService": "https://cleanmail.dev/terms.html",
     "contact": {
       "name": "CleanMail support",
@@ -59,7 +64,7 @@
           "MCP"
         ],
         "summary": "Call CleanMail through the Model Context Protocol",
-        "description": "One endpoint that speaks JSON-RPC 2.0, the transport the Model Context Protocol uses. An agent connects, sends `initialize`, then `tools/list` to see the tools, then `tools/call` to use one.\n\nThe tools are `verify_email` (check one address) and `check_domain` (the mail setup of a domain - DNS only, no address). A verification goes through the same path as POST /api/verify: the same rate limit, the same credit allowance and the same accounting. An MCP call is not a cheaper way into the service.\n\nThe API key goes in the `X-API-Key` header, or as `Authorization: Bearer <key>`. The catalogue is open: `initialize` and `tools/list` answer without a key, so a client can see the tools before it authenticates. A call does need one - without it the call is refused before anything is checked, so no allowance is spent.",
+        "description": "One endpoint that speaks JSON-RPC 2.0, the transport the Model Context Protocol uses. An agent connects, sends `initialize`, then `tools/list` to see the tools, then `tools/call` to use one.\n\nThe tools are verify_email (verify one email address), check_domain (check a domain's mail setup), get_usage (check the credit allowance), verify_emails (check a list of email addresses), get_batch_status (check the progress of a batch job), download_batch_results (read the results of a finished batch job), extract_emails (pull the email addresses out of text). A verification goes through the same path as POST /api/verify: the same rate limit, the same credit allowance and the same accounting. An MCP call is not a cheaper way into the service.\n\nThe API key goes in the `X-API-Key` header, or as `Authorization: Bearer <key>`. The catalogue is open: `initialize` and `tools/list` answer without a key, so a client can see the tools before it authenticates. A call does need one - without it the call is refused before anything is checked, so no allowance is spent.",
         "operationId": "mcpCall",
         "security": [
           {
@@ -163,7 +168,7 @@
             }
           },
           "429": {
-            "description": "Rate limited, or the monthly credit allowance is used up (the code CREDITS_EXHAUSTED; the free plan's fifty credits a day run out first, with the code DAILY_CAP_REACHED).",
+            "description": "Rate limited, or the monthly credit allowance is used up (the code CREDITS_EXHAUSTED; the free plan's 100 credits a day run out first, with the code DAILY_CAP_REACHED).",
             "content": {
               "application/json": {
                 "schema": {
@@ -935,7 +940,7 @@
           "Free"
         ],
         "summary": "Verify one address without an API key",
-        "description": "The free demo path. No API key is needed. It is rate limited to 10 requests per minute, 100 requests per day and 15 different email domains per day, per IP address, and it never reports catch-all detection.\n\nThe address is not stored: it is replaced by a keyed one-way hash. The domain, the result, the IP address and the flags are kept for operational filtering.",
+        "description": "The free demo path. No API key is needed. It is rate limited to 10 requests per minute, 50 requests per day and 15 different email domains per day, per IP address, and it never reports catch-all detection.\n\nThe address is not stored: it is replaced by a keyed one-way hash. The domain, the result, the IP address and the flags are kept for operational filtering.",
         "operationId": "demoVerifyEmail",
         "security": [],
         "requestBody": {
@@ -972,7 +977,7 @@
             }
           },
           "429": {
-            "description": "Rate limited - ten per minute, one hundred per day, or fifteen different email domains a day, per IP address. The domain limit answers with the code RATE_LIMIT_DOMAINS.",
+            "description": "Rate limited - 10 per minute, 50 per day, or 15 different email domains a day, per IP address. The domain limit answers with the code RATE_LIMIT_DOMAINS.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1145,6 +1150,77 @@
         }
       }
     },
+    "/api/csp-report": {
+      "post": {
+        "tags": [
+          "Site"
+        ],
+        "summary": "What the browser would have blocked (the site asks, nothing is blocked)",
+        "description": "The site sends a Content-Security-Policy-Report-Only header, so a browser that breaks the policy reports it here. NOTHING IS BLOCKED YET: the enforced policy is still only frame-ancestors. This endpoint exists so the site can learn what a real policy would break before it enforces one.\n\nIt is not a way to send us something. What is kept: the page the report is about and the directive it broke. What is not kept: the script the browser refused, the line of code, anything about the visitor. The number of reports written a minute is limited, and the file they are written to stops growing at a size.",
+        "operationId": "reportCspViolation",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csp-report": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "violated-directive": {
+                          "type": "string",
+                          "description": "The directive the browser says was broken."
+                        },
+                        "document-uri": {
+                          "type": "string",
+                          "description": "The page it was on. Only the path is kept."
+                        }
+                      }
+                    },
+                    "description": "The report the browser sends, as the Content-Security-Policy-Report-Only format defines it."
+                  }
+                },
+                "required": [
+                  "csp-report"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The report was received. Nothing is blocked and nothing is answered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "description": "True when the report was taken and written down. False when it was dropped because the cap for the minute was reached - the report is not lost, it is simply not kept."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not a report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/usage": {
       "get": {
         "tags": [
@@ -1208,6 +1284,20 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "dailyCap": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "The daily limit of the plan. The free plan has one; the paid plans do not, and then it is null - not known is not the same as zero."
+                    },
+                    "dailySpent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "How much of today's daily limit has been used."
                     }
                   }
                 }
@@ -2288,7 +2378,7 @@
           "Batch"
         ],
         "summary": "Upload a CSV of addresses",
-        "description": "Accepts a multipart upload with a CSV file of at most 100,000 rows. The job runs in the background and the results are emailed to the account that owns the API key.\n\nEach address in the file uses one credit of the monthly allowance, the same as a single check. A job that runs out of allowance stops where it is and is reported as partial - the rows it did check are still downloadable.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.\n\nThis path does not call a webhook. A job is followed with `GET /api/batch/status/{jobId}` and collected with `GET /api/batch/download/{jobId}`.",
+        "description": "Accepts a multipart upload with a CSV file of at most 100,000 rows. The job runs in the background and the results are emailed to the account that owns the API key.\n\nEach address in the file uses one credit of the monthly allowance, the same as a single check. A job that runs out of allowance stops where it is and is reported as partial - the rows it did check are still downloadable.\n\nEvery cell is read as one address, and it does not have to be ONLY an address. A cell that holds an address inside other text - a CRM note, a name with the address in it - is cleaned first, and the address inside it is the one that is checked. A cell with no address in it, or with more than one address in it, is skipped: it is not checked and it does not use a credit, and it is listed in the skipped-rows file with the line it was on and the reason. One cell is one check, so a cell is never split into two checks.\n\nThe results email always goes to the authenticated account. A recipient supplied by the client is ignored.\n\nThis path does not call a webhook. A job is followed with `GET /api/batch/status/{jobId}` and collected with `GET /api/batch/download/{jobId}`.",
         "operationId": "uploadBatch",
         "security": [
           {
@@ -2342,7 +2432,7 @@
                     },
                     "unreadable": {
                       "type": "integer",
-                      "description": "How many rows could not be read as an address. They are not checked and they are not charged."
+                      "description": "How many rows carried no address at all. They are not checked and they are not charged."
                     },
                     "duplicates": {
                       "type": "integer",
@@ -2352,9 +2442,13 @@
                       "type": "boolean",
                       "description": "True when the first line was a header row of column names and was skipped."
                     },
+                    "cleaned": {
+                      "type": "integer",
+                      "description": "How many cells held text around the address - a CRM note, a name with the address in it - and the address inside the cell was read out and checked. One cell is one check, so a cell is never split into two checks."
+                    },
                     "skipped": {
                       "type": "integer",
-                      "description": "How many rows of the file were skipped. The same number as `unreadable`: a skipped row is a row that was not an address. Each one is kept in the skipped-rows file."
+                      "description": "How many cells of the file were skipped: a cell with no address in it, or a cell holding more than one address. A skipped cell is not checked and not charged for. Each one is kept in the skipped-rows file with the line it was on and the reason."
                     },
                     "skipped_url": {
                       "type": [
@@ -2515,7 +2609,11 @@
                     },
                     "skipped": {
                       "type": "integer",
-                      "description": "How many rows of the uploaded file were not addresses. They were not checked and not charged for."
+                      "description": "How many cells of the uploaded file were skipped: a cell with no address, or a cell holding more than one address. They were not checked and not charged for."
+                    },
+                    "cleaned": {
+                      "type": "integer",
+                      "description": "How many cells held text around the address and the address inside them was checked."
                     },
                     "skipped_url": {
                       "type": [
@@ -3623,7 +3721,7 @@
           "Account"
         ],
         "summary": "Create an account",
-        "description": "Creates the account and emails a six digit confirmation code to the address. The account cannot sign in and its API key is refused until that code is confirmed, so nobody can hold an account for an address they do not own. New accounts start on the free plan, which allows 50 verifications a day, up to 1,500 a month, and nothing carries over. Starter is a paid plan.",
+        "description": "Creates the account and emails a six digit confirmation code to the address. The account cannot sign in and its API key is refused until that code is confirmed, so nobody can hold an account for an address they do not own. New accounts start on the free plan, which allows 100 verifications a day, up to 1,500 a month, and nothing carries over. Starter is a paid plan. An address at a throwaway provider is refused with the code DISPOSABLE_EMAIL_NOT_ALLOWED, and nothing is created and no mail is sent.",
         "operationId": "signup",
         "security": [],
         "requestBody": {
@@ -3689,7 +3787,7 @@
             }
           },
           "400": {
-            "description": "Bad request - the body is not valid JSON, the email or another field is missing or malformed, or a field is not the right type (the email and the password have to be text).",
+            "description": "Bad request - the body is not valid JSON, the email or another field is missing or malformed, a field is not the right type (the email and the password have to be text), or the address is at a throwaway provider (the code DISPOSABLE_EMAIL_NOT_ALLOWED, and no account is created and no mail is sent).",
             "content": {
               "application/json": {
                 "schema": {
@@ -3869,7 +3967,7 @@
           "Account"
         ],
         "summary": "Log in",
-        "description": "Returns the account, its API keys, a session token and the usage counters. The session token is what the dashboard sends as `X-Session-Token`. An account that has not confirmed its email address is refused with 403 and the code `EMAIL_NOT_VERIFIED`.",
+        "description": "Returns the account, its API keys, a session token and the usage counters. The session token is what the dashboard sends as `X-Session-Token`. An ADMIN account does not get a session here: the answer is `mfaRequired` with a challenge, and `/auth/mfa/verify` finishes the sign-in. An admin who has not set the second factor up yet gets `MFA_SETUP_REQUIRED` with a setup token and `403`. An account that has not confirmed its email address is refused with 403 and the code `EMAIL_NOT_VERIFIED`.",
         "operationId": "login",
         "security": [],
         "requestBody": {
@@ -3933,6 +4031,859 @@
                     "usage": {
                       "type": "object",
                       "properties": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/setup": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Start the two-factor setup for an admin account",
+        "description": "Makes a secret for the authenticator app and gives it back. The account is NOT turned on yet: the code from the phone has to come back to `/auth/mfa/enable` first. Admin accounts only. A signed-in admin can also call this with their password in the body - a session on its own is not enough, so a stolen session cannot replace the second factor.",
+        "operationId": "mfaSetup",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "setupToken": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The secret was made. The account is not on yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "secret": {
+                      "type": "string"
+                    },
+                    "uri": {
+                      "type": "string"
+                    },
+                    "digits": {
+                      "type": "integer"
+                    },
+                    "period": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/enable": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Turn the two-factor authentication on",
+        "description": "The code from the phone has to agree with the secret that was made, and then the account is turned on and given its recovery codes. The recovery codes are shown ONCE and only their hashes are kept.",
+        "operationId": "mfaEnable",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "setupToken": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor authentication is on.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "recoveryCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/verify": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Finish the sign-in with the one-time code",
+        "description": "The second step of an admin sign-in. The challenge comes from `/auth/login` and is not a session: on its own it grants nothing. The code is either the one-time code from the phone or one of the recovery codes, and a recovery code is spent when it works.",
+        "operationId": "mfaVerify",
+        "security": [],
+        "requestBody": {
+          "required": [
+            "challenge",
+            "code"
+          ],
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "sessionToken": {
+                      "type": "string"
+                    },
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "plan": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "apiKeys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {}
+                      }
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/disable": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Turn the two-factor authentication off",
+        "description": "Needs the account password AND a working code, so a stolen session on its own cannot turn the second factor off.",
+        "operationId": "mfaDisable",
+        "requestBody": {
+          "required": [
+            "password",
+            "code"
+          ],
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor authentication is off.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa/reset": {
+      "post": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Clear the two-factor authentication of another admin",
+        "description": "The way out when a phone is lost. Admin accounts only, and the caller's own password is needed as well. The admin who is cleared has to set it up again when they next sign in.",
+        "operationId": "mfaReset",
+        "requestBody": {
+          "required": [
+            "userId",
+            "password"
+          ],
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "integer"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Two-factor authentication was cleared.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The request body is larger than the server accepts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - the API key is invalid or blocked, the account has not verified its email address, the account itself has been blocked (the code ACCOUNT_BLOCKED, and the body carries the reason), or this client address is on the block list (the code BLOCKED_IP).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/mfa": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "What the account's two-factor state is",
+        "description": "Whether the second factor is on, whether it has been set up, and how many recovery codes are left.",
+        "operationId": "mfaState",
+        "responses": {
+          "200": {
+            "description": "The state of the account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "enrolled": {
+                      "type": "boolean"
+                    },
+                    "admin": {
+                      "type": "boolean"
+                    },
+                    "recoveryCodesLeft": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -4850,7 +5801,7 @@
           "Account"
         ],
         "summary": "Ask for a new email address",
-        "description": "Starts a change of address. The current password is required. A 6 digit code is sent to the NEW address and the old address stays on the account until that code is confirmed with POST /auth/profile/confirm. Takes the session token from POST /auth/login, not an API key.",
+        "description": "Starts a change of address. The current password is required. A 6 digit code is sent to the NEW address and the old address stays on the account until that code is confirmed with POST /auth/profile/confirm. Takes the session token from POST /auth/login, not an API key. An address at a throwaway provider is refused with the code DISPOSABLE_EMAIL_NOT_ALLOWED, and no code is sent.",
         "operationId": "startProfileUpdate",
         "security": [
           {
@@ -4880,7 +5831,7 @@
             }
           },
           "400": {
-            "description": "Bad request - the body is not valid JSON, or the email or another field is missing or malformed.",
+            "description": "Bad request - the new address is not a valid address, it is the address already on the account, or it is at a throwaway provider (the code DISPOSABLE_EMAIL_NOT_ALLOWED, and no code is sent).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5126,6 +6077,33 @@
             "SessionToken": []
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirm": {
+                    "type": "string",
+                    "enum": [
+                      "DELETE"
+                    ],
+                    "description": "Must be the word DELETE. Without it the request is refused, so a stray call cannot remove an account."
+                  },
+                  "currentPassword": {
+                    "type": "string",
+                    "description": "The password of the signed-in account. It is required: an account cannot be deleted by a stolen session token alone."
+                  }
+                },
+                "required": [
+                  "confirm",
+                  "currentPassword"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "The account was deleted.",
@@ -5170,6 +6148,244 @@
           },
           "500": {
             "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/checkout": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Start a purchase for the signed-in account",
+        "description": "Opens a checkout for one price, bound to the signed-in account, and answers with the URL of the checkout page.\n\nThe body names WHAT to buy, never how much: `{\"plan\": \"pro\"}` for a subscription plan, or `{\"pack\": true}` for a one-off pack of credits. The server picks the Paddle price from the plan, so a plan cannot be bought for less than it costs.\n\nThis endpoint moves no money by itself. The card is typed by a person on Paddle's page - CleanMail never sees a card number - and the plan changes only when Paddle sends a signed confirmation. A checkout that is never completed is not a payment.\n\nA plan has to be an UPGRADE: an account already on Pro cannot buy Starter, and the billing portal is where a plan is changed. One account may start a limited number of checkouts an hour.\n\nThe answer names the way the checkout opened: `mode` is `server` when the server created the Paddle transaction and hands back the link to that transaction (the link carries the transaction's id, and it can sit on Paddle's checkout domain - which may be this site's own domain), and `client` when CleanMail answers with its own checkout page - which opens the same Paddle checkout in the browser. Either way the card is typed on Paddle's page.\n\nTakes the session token from POST /auth/login, not an API key.",
+        "operationId": "createCheckout",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "plan": {
+                    "type": "string",
+                    "enum": [
+                      "starter",
+                      "pro",
+                      "business",
+                      "enterprise"
+                    ],
+                    "description": "The plan to buy."
+                  },
+                  "pack": {
+                    "type": "boolean",
+                    "description": "Ask for a one-off pack of credits instead of a plan. The pack does not change the plan and does not renew."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The checkout URL. Open it to finish the purchase.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The checkout page. Open it and enter the card details there."
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "server",
+                        "client"
+                      ],
+                      "description": "`server` - the URL is Paddle's own checkout. `client` - the URL is CleanMail's checkout page, which opens Paddle's checkout in the browser."
+                    },
+                    "expiresInMinutes": {
+                      "type": "integer",
+                      "nullable": true,
+                      "description": "How long the link stays good. Only the client-side link expires."
+                    },
+                    "transactionId": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "pack"
+                      ]
+                    },
+                    "plan": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "priceUsd": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request could not be turned into a checkout - the plan is not one we sell, the account is already on it, or it would be a downgrade.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The payment provider refused the request or did not answer, so no checkout could be opened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Billing is not set up on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The verification failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/checkout/{code}": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Read what a checkout code is for",
+        "description": "Answers what the code in a CleanMail checkout link stands for: the plan, the price the server chose, the account it belongs to, and the client-side token that opens Paddle's checkout.\n\nThe code is a bearer token: whoever holds the link can open the checkout it names, so the link is meant for the customer who asked for it. A code that does not exist, or one that has grown old, answers 404.\n\nNeeds no session: the customer opening the link may not be signed in.",
+        "operationId": "readCheckoutCode",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The code from the checkout link."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the code is for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "plan",
+                        "pack"
+                      ]
+                    },
+                    "priceId": {
+                      "type": "string",
+                      "description": "The Paddle price the server chose."
+                    },
+                    "priceUsd": {
+                      "type": "number",
+                      "nullable": true
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "userId": {
+                      "type": "integer"
+                    },
+                    "clientToken": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such checkout code, or it has expired.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5271,7 +6487,7 @@
           "Billing"
         ],
         "summary": "The bought credits of the signed-in account, and the price of one pack",
-        "description": "A credit pack is a ONE-OFF purchase of extra credits, apart from any plan: it is not a subscription, it does not renew, and it does not change the plan of the account. The bought credits are in their own pile, they never expire, they are spent after the monthly allowance, and the daily limit of a plan (the free plan's fifty a day) applies to the monthly allowance only. Any account can buy a pack, the free plan included. Takes the session token from POST /auth/login, not an API key. The balance is read without renewing the account.",
+        "description": "A credit pack is a ONE-OFF purchase of extra credits, apart from any plan: it is not a subscription, it does not renew, and it does not change the plan of the account. The bought credits are in their own pile, they never expire, they are spent after the monthly allowance, and the daily limit of a plan (the free plan's 100 a day) applies to the monthly allowance only. Any account can buy a pack, the free plan included. Takes the session token from POST /auth/login, not an API key. The balance is read without renewing the account.",
         "operationId": "getBillingTopup",
         "security": [
           {
@@ -5597,7 +6813,7 @@
           },
           "deliverable": {
             "type": "boolean",
-            "description": "True when the mail server accepted the recipient during the SMTP check. Some mail servers accept every recipient without confirming that the mailbox exists - for those, reason is 'accepted' and existenceConfirmed is false."
+            "description": "True when the mail server accepted the recipient during the SMTP check. Some mail servers accept every recipient without confirming that the mailbox exists - for those, reason is 'accepted' and existenceConfirmed is false. False when the mail server did NOT take the message: the mailbox does not exist ('invalid'), the mailbox exists but is full ('mailbox_full'), or nobody answered ('busy', 'unknown')."
           },
           "reason": {
             "type": "string",
@@ -5608,6 +6824,7 @@
               "disposable",
               "error",
               "invalid",
+              "mailbox_full",
               "risky",
               "spam_trap",
               "unknown",
@@ -5620,12 +6837,13 @@
               "disposable",
               "error",
               "invalid",
+              "mailbox_full",
               "risky",
               "spam_trap",
               "unknown",
               "valid"
             ],
-            "description": "Why the answer is what it is. 'valid' and 'invalid' are facts about the mailbox. 'accepted' means the mail server took the recipient but would not tell us whether the mailbox exists - either the domain accepts every mailbox (catch-all) or the provider answers 250 for every recipient, which Yahoo and AOL do on purpose. 'disposable' means the domain is on the disposable-domain list, and 'spam_trap' means the address is a known probe - both are answers, so both are charged. 'blocked' means the domain is on the block list, so no mail server was contacted: nothing was checked and nothing is charged. 'risky' means the mailbox exists but the signals around it are poor. '551' and '553' are facts about the mailbox like '550' (it does not exist), and '552' means the mailbox exists but is full - it is answered 'accepted' with existenceConfirmed true. 'busy' means the mail server asked us to come back later (421/450/451/452) and nobody answered about the mailbox, or we were too busy to reach the mail server ourselves - ask again after retryAfterSeconds. 'unknown' means we got no answer at all, and 'error' means the check itself failed. A 'busy' or 'unknown' check is not charged: you only pay for answers."
+            "description": "Why the answer is what it is. 'accepted' - The mail server took the recipient but did not say whether the mailbox exists - a catch-all domain, or a provider that accepts every recipient on purpose. 'blocked' - An administrator blocked this address, this domain or this network. Nothing was asked about the mailbox. 'busy' - The mail server told us to come back later. Nobody answered about the mailbox, so this is not an answer and it is not charged. 'disposable' - The domain is a known throwaway provider. We never asked a mail server, so nothing about the mailbox was confirmed. 'error' - The check did not happen - the service failed. Nothing was asked about the mailbox. 'invalid' - The mail server said this mailbox does not exist. 'mailbox_full' - The mailbox EXISTS but cannot take mail right now - the server said the mailbox is full. 'risky' - The mailbox exists, but the signals around it are poor (a young domain, a role address, a free provider). 'spam_trap' - The address looks like a probe, and the mail server did not confirm a mailbox - so the mail would be thrown away. 'unknown' - We did not get an answer about the mailbox. Not an answer, so not charged. 'valid' - The mail server confirmed this mailbox exists and took the message for it. A 'busy' or 'unknown' check is not charged: you only pay for answers."
           },
           "details": {
             "type": [
@@ -5669,7 +6887,7 @@
           },
           "existenceConfirmed": {
             "type": "boolean",
-            "description": "True when the answer settles whether the mailbox exists - the server said it exists, or said it does not, or said it exists but is full (552), or the domain has no mail server at all. False when the server took the recipient without confirming anything (reason 'accepted'), when nobody answered (reason 'busy' or 'unknown'), or when the answer is about the domain rather than the mailbox (reason 'disposable' or 'spam_trap')."
+            "description": "True when the answer settles whether the mailbox exists - the server said it exists, or said it does not, or said it exists but is full ('mailbox_full'). False when the server took the recipient without confirming anything (reason 'accepted'), when nobody answered (reason 'busy' or 'unknown'), when the domain has no mail server at all (nobody was asked, so the answer is about the domain), or when the answer is about the domain rather than the mailbox (reason 'disposable' or 'spam_trap')."
           },
           "exchanger": {
             "type": [
@@ -5691,7 +6909,7 @@
           },
           "isRoleAccount": {
             "type": "boolean",
-            "description": "The local part is a role address such as info@ or admin@. Starter plan and above."
+            "description": "The local part is a role address such as info@ or admin@. Published on every plan and on every endpoint - it is a fact about the address, not a premium feature."
           },
           "isFreeProvider": {
             "type": "boolean",
