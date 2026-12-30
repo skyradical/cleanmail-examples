@@ -55,6 +55,10 @@
     {
       "name": "Billing",
       "description": "Subscription state, and the webhook Paddle pays through."
+    },
+    {
+      "name": "OAuth",
+      "description": "Connect an assistant with OAuth 2.1: the customer approves the connection, it carries scopes, it expires, and it can be withdrawn."
     }
   ],
   "paths": {
@@ -6972,6 +6976,873 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "What this server is, and where to connect (RFC 8414)",
+        "description": "The authorization server metadata: the issuer, the authorization and token endpoints, the scopes this deployment publishes (cleanmail:read (Look at things), cleanmail:verify (Check email addresses)), and the grant types it honours.\n\nIt needs no key. A client reads this first and then sends the customer to the consent page.",
+        "operationId": "oauthAuthorizationServerMetadata",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The metadata of the authorization server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "issuer": {
+                      "type": "string",
+                      "description": "The address of this server, as the client sees it."
+                    },
+                    "authorization_endpoint": {
+                      "type": "string"
+                    },
+                    "token_endpoint": {
+                      "type": "string"
+                    },
+                    "revocation_endpoint": {
+                      "type": "string"
+                    },
+                    "registration_endpoint": {
+                      "type": "string"
+                    },
+                    "scopes_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "cleanmail:read",
+                          "cleanmail:verify"
+                        ]
+                      }
+                    },
+                    "response_types_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "grant_types_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "code_challenge_methods_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "What protects this resource (RFC 9728)",
+        "description": "The protected resource metadata: which server issues the tokens, and which scopes it may hold. It needs no key.",
+        "operationId": "oauthProtectedResourceMetadata",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The metadata of the protected resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resource": {
+                      "type": "string",
+                      "description": "The resource the tokens may be used against."
+                    },
+                    "authorization_servers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scopes_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "cleanmail:read",
+                          "cleanmail:verify"
+                        ]
+                      }
+                    },
+                    "bearer_methods_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-protected-resource/mcp": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "What protects the MCP endpoint (RFC 9728)",
+        "description": "The same protected resource metadata, for the MCP endpoint itself: the well-known name of a resource that has a path goes in front of that path. It needs no key.",
+        "operationId": "oauthProtectedResourceMcpMetadata",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The metadata of the protected resource.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resource": {
+                      "type": "string",
+                      "description": "The resource the tokens may be used against."
+                    },
+                    "authorization_servers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "scopes_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "cleanmail:read",
+                          "cleanmail:verify"
+                        ]
+                      }
+                    },
+                    "bearer_methods_supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/register": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Register a client (RFC 7591)",
+        "description": "Dynamic client registration. The client says what it is called and where the code comes back to, and gets a client_id.\n\nA redirect URI has to be https, or http on the loopback address - a plain http address on the internet would carry the code in the clear, so it is refused. It needs no key: the client has no key yet.",
+        "operationId": "oauthRegisterClient",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_name": {
+                    "type": "string",
+                    "description": "The name the customer will see on the consent page."
+                  },
+                  "redirect_uris": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Where the authorization code comes back to. At least one is required."
+                  }
+                },
+                "required": [
+                  "redirect_uris"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The registered client.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "client_id": {
+                      "type": "string"
+                    },
+                    "client_id_issued_at": {
+                      "type": "integer"
+                    },
+                    "redirect_uris": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "client_name": {
+                      "type": "string"
+                    },
+                    "token_endpoint_auth_method": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The registration was refused - the redirect URI was missing, or it is not one we will send a code to.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "The consent page: the customer approves the connection",
+        "description": "The page the customer is sent to. It says, in words, what the connection is asking for, and asks the customer to press one button.\n\nIt is a page, not an API call: the browser has to be able to open it from a link. The customer signs in on the site first - the approval is always a person, never the agent.",
+        "operationId": "oauthConsentPage",
+        "security": [],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The client that is asking."
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Where the code comes back to. It must be one the client registered."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "The scopes asked for, space separated."
+            },
+            "description": "The scopes asked for. Asking for nothing gets the smaller one: cleanmail:read."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Your own opaque value, handed back unchanged."
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The PKCE challenge. S256 is required."
+          },
+          {
+            "name": "code_challenge_method",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "S256"
+              ]
+            },
+            "description": "How the challenge was made. Only S256 is accepted."
+          },
+          {
+            "name": "resource",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The resource the token is for."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The consent page.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/authorize/details": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "What the consent page shows: who is asking, and what it wants",
+        "description": "The details behind the consent page: the name of the client, the scopes it asked for in the words the customer reads, and the tools those scopes open.\n\nIt needs the session token of a signed-in customer.",
+        "operationId": "oauthConsentDetails",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The client that is asking."
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Where the code comes back to."
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The scopes asked for."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the consent page shows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "client_name": {
+                      "type": "string"
+                    },
+                    "redirect_uri": {
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "cleanmail:read",
+                              "cleanmail:verify"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "tools": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "resource": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The redirect URI is not the one this client registered.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No signed-in customer - sign in on cleanmail.dev to approve the connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No client with that client_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/approve": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "The customer approves the connection",
+        "description": "The approval itself. The customer has signed in and pressed the button, so the server makes the authorization code and hands back the address to send the browser to.\n\nA denial comes back the same way, with an error instead of a code. The redirect URI is checked against the one the client registered, so a wrong address can never become a place a code is sent. It needs the session token of a signed-in customer.",
+        "operationId": "oauthApprove",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "redirect_uri": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "code_challenge": {
+                    "type": "string"
+                  },
+                  "code_challenge_method": {
+                    "type": "string",
+                    "enum": [
+                      "S256"
+                    ]
+                  },
+                  "resource": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "deny"
+                    ],
+                    "description": "What the customer pressed. 'deny' sends an error back instead of a code."
+                  }
+                },
+                "required": [
+                  "client_id",
+                  "redirect_uri",
+                  "code_challenge",
+                  "code_challenge_method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The approval was recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "redirect_to": {
+                      "type": "string",
+                      "description": "Where to send the browser: the redirect URI, with the code or the error on it."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The approval was refused - the redirect URI is not the one this client registered, or PKCE with S256 is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No signed-in customer - sign in on cleanmail.dev to approve the connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Swap the code for a token, or refresh one",
+        "description": "Two grants: authorization_code and refresh_token.\n\nFor authorization_code, the client sends the code, the redirect URI it was made for, and the PKCE verifier. The verifier must match the challenge - that is what stops a stolen code from being usable.\n\nIf the set of tools has changed since the customer approved, the answer is reapproval_required and the customer has to approve the connection again.\n\nAn access token lasts 3600 seconds; a refresh token lasts 1209600 seconds. It needs no key: the client has no key.",
+        "operationId": "oauthToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "authorization_code",
+                      "refresh_token"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "The authorization code, for the authorization_code grant."
+                  },
+                  "code_verifier": {
+                    "type": "string",
+                    "description": "The PKCE verifier, for the authorization_code grant."
+                  },
+                  "redirect_uri": {
+                    "type": "string",
+                    "description": "The redirect URI the code was made for."
+                  },
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "refresh_token": {
+                    "type": "string",
+                    "description": "The refresh token, for the refresh_token grant."
+                  }
+                },
+                "required": [
+                  "grant_type"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tokens.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "access_token": {
+                      "type": "string"
+                    },
+                    "token_type": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "integer"
+                    },
+                    "refresh_token": {
+                      "type": "string"
+                    },
+                    "scope": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "access_token",
+                    "token_type",
+                    "expires_in"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The grant was refused - the code is not valid or was already used, the verifier does not match the challenge, the refresh token has expired, or the set of tools changed and the customer has to approve the connection again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/connections": {
+      "get": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "The connections this account has",
+        "description": "Every connection that is signed to this account: who it is, what it may do, when it was issued and when it ends.\n\nA door that can be opened but not shut is not a door. It needs the session token of the signed-in customer.",
+        "operationId": "oauthListConnections",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The account's own connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "client_id": {
+                            "type": "string"
+                          },
+                          "client_name": {
+                            "type": "string"
+                          },
+                          "scopes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "cleanmail:read",
+                                "cleanmail:verify"
+                              ]
+                            }
+                          },
+                          "issued_at": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "string"
+                          },
+                          "refresh_expires_at": {
+                            "type": "string"
+                          },
+                          "revoked_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "live": {
+                            "type": "boolean",
+                            "description": "True when the connection is not withdrawn and has not expired."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No signed-in customer - sign in on cleanmail.dev to see your connections.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/connections/revoke": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Withdraw one of this account's connections",
+        "description": "Withdraws a connection: the tokens stop working at once, and the client has to ask the customer for a new approval.\n\nOnly the account's own connections can be withdrawn, and only by the account. It needs the session token of the signed-in customer.",
+        "operationId": "oauthRevokeConnection",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "client_id": {
+                    "type": "string",
+                    "description": "The client to withdraw."
+                  }
+                },
+                "required": [
+                  "client_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whether a connection was withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
+                      "type": "boolean",
+                      "description": "True when a connection was withdrawn."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No client_id was given.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No signed-in customer - sign in on cleanmail.dev to withdraw a connection.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "tags": [
+          "OAuth"
+        ],
+        "summary": "Withdraw a token (RFC 7009)",
+        "description": "Withdraws a token. The answer is always the same, whether or not the token was real - a caller must not be able to learn whether it was.\n\nIt needs no key.",
+        "operationId": "oauthRevokeToken",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "description": "The token to withdraw."
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Always the same answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "revoked": {
+                      "type": "boolean"
+                    }
+                  }
                 }
               }
             }
