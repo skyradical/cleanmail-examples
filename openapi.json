@@ -6684,6 +6684,275 @@
         }
       }
     },
+    "/api/billing/offer": {
+      "get": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "What the Starter offer means for this account",
+        "description": "The first month of Starter is free for a new signup: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled. The offer is claimed by the customer, once per account, and it runs out 30 days after the signup.\n\nIt answers for EVERY signed-in account, not only for the ones that can claim it: `available` says whether this account can claim it now, and `code` says why not when it cannot. `ready` is false when the offer is not open on the server yet - the discount is not configured - and the page then says so instead of showing a button that cannot work.\n\nTakes the session token from POST /auth/login, not an API key.",
+        "operationId": "getBillingOffer",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The offer, and whether this account can take it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "boolean",
+                      "description": "Whether this account can claim the offer right now."
+                    },
+                    "ready": {
+                      "type": "boolean",
+                      "description": "Whether the offer is open on the server at all."
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "The state of the offer: ELIGIBLE, NOT_NEW, ALREADY_CLAIMED, EXPIRED, CHECKOUT_OPEN or NOT_ON_FREE."
+                    },
+                    "message": {
+                      "type": "string",
+                      "description": "The same thing in words, for a human."
+                    },
+                    "plan": {
+                      "type": "string"
+                    },
+                    "priceUsd": {
+                      "type": "number"
+                    },
+                    "credits": {
+                      "type": "integer"
+                    },
+                    "firstPaymentUsd": {
+                      "type": "number",
+                      "description": "What the first payment is. It is 0."
+                    },
+                    "thenUsd": {
+                      "type": "number",
+                      "description": "What every payment after that is."
+                    },
+                    "headline": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "When the offer runs out - 30 days after the signup."
+                    },
+                    "daysLeft": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "status": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "The state of the claim: claimed, failed or active."
+                    },
+                    "claimedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "activatedAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "available",
+                    "ready",
+                    "code",
+                    "message",
+                    "plan",
+                    "priceUsd",
+                    "credits",
+                    "firstPaymentUsd",
+                    "thenUsd"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The offer could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/offer/claim": {
+      "post": {
+        "tags": [
+          "Billing"
+        ],
+        "summary": "Claim the free first month of Starter",
+        "description": "Claims the offer and opens a checkout for it: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled.\n\nThe claim is recorded BEFORE the checkout is opened, so a checkout that never opened does not use the offer up - the customer may try again at once. One claim per account, ever: an offer that was already used is never handed out again.\n\nThe discount is put on the payment by the SERVER, from the plan table and the discount configured on the server. There is no code to type and nothing to copy: the customer opens the checkout that comes back and types the card on Paddle's page. CleanMail never sees a card number, and the plan changes only when Paddle sends a signed confirmation.\n\nTakes the session token from POST /auth/login, not an API key.",
+        "operationId": "claimBillingOffer",
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checkout URL. Open it to finish the purchase.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string",
+                      "description": "The checkout page. Open it and enter the card details there."
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "server",
+                        "client"
+                      ],
+                      "description": "`server` - the URL is Paddle's own checkout. `client` - the URL is CleanMail's checkout page, which opens Paddle's checkout in the browser."
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "offer"
+                      ]
+                    },
+                    "plan": {
+                      "type": "string"
+                    },
+                    "priceUsd": {
+                      "type": "number"
+                    },
+                    "firstPaymentUsd": {
+                      "type": "number"
+                    },
+                    "thenUsd": {
+                      "type": "number"
+                    },
+                    "expiresInMinutes": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url",
+                    "mode",
+                    "kind",
+                    "plan",
+                    "priceUsd",
+                    "firstPaymentUsd",
+                    "thenUsd"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - the API key is missing.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "This account cannot claim the offer: it signed up before the offer opened, the offer was already used, the 30 days after the signup are over, a checkout of the offer is already open, or the account is not on the free plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited - the per-second limiter, or the credit allowance of the plan is used up. The free validator has its own limits and answers with the code RATE_LIMIT_DOMAINS when one IP address aims at too many different email domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "How many seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The payment provider refused the request or did not answer, so no checkout could be opened. The offer was not used up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The offer is not open on this server - the discount is not configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The claim could not be recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/billing/topup": {
       "get": {
         "tags": [

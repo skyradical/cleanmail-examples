@@ -5,7 +5,7 @@ the domain accept mail, and does the mailbox exist — and whether the domain be
 
 - **API:** <https://cleanmail.dev>
 - **Docs:** <https://cleanmail.dev/docs.html>
-- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 70 paths) · also served at
+- **OpenAPI spec:** [`openapi.json`](openapi.json) (3.1, 72 paths) · also served at
   <https://cleanmail.dev/openapi.json>
 - **Postman:** [`postman_collection.json`](postman_collection.json) ·
   <https://cleanmail.dev/postman_collection.json>
