@@ -6690,7 +6690,7 @@
           "Billing"
         ],
         "summary": "What the Starter offer means for this account",
-        "description": "The first month of Starter is free for a new signup: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled. The offer is claimed by the customer, once per account, and it runs out 30 days after the signup.\n\nIt answers for EVERY signed-in account, not only for the ones that can claim it: `available` says whether this account can claim it now, and `code` says why not when it cannot. `ready` is false when the offer is not open on the server yet - the discount is not configured - and the page then says so instead of showing a button that cannot work.\n\nTakes the session token from POST /auth/login, not an API key.",
+        "description": "The first month of Starter is free for a new signup: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled. The offer is claimed by the customer, once per account, and it runs out 30 days after the signup.\n\nIt answers for EVERY signed-in account, not only for the ones that can claim it: `available` says whether this account can claim it now, and `code` says why not when it cannot. `ready` is false when the offer is not open on the server yet - neither a discount nor an offer price is configured - and the page then says so instead of showing a button that cannot work.\n\nTakes the session token from POST /auth/login, not an API key.",
         "operationId": "getBillingOffer",
         "security": [
           {
@@ -6814,7 +6814,7 @@
           "Billing"
         ],
         "summary": "Claim the free first month of Starter",
-        "description": "Claims the offer and opens a checkout for it: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled.\n\nThe claim is recorded BEFORE the checkout is opened, so a checkout that never opened does not use the offer up - the customer may try again at once. One claim per account, ever: an offer that was already used is never handed out again.\n\nThe discount is put on the payment by the SERVER, from the plan table and the discount configured on the server. There is no code to type and nothing to copy: the customer opens the checkout that comes back and types the card on Paddle's page. CleanMail never sees a card number, and the plan changes only when Paddle sends a signed confirmation.\n\nTakes the session token from POST /auth/login, not an API key.",
+        "description": "Claims the offer and opens a checkout for it: the first payment is $0 and the month after that is the normal price of Starter, until the subscription is cancelled.\n\nThe claim is recorded BEFORE the checkout is opened, so a checkout that never opened does not use the offer up - the customer may try again at once. One claim per account, ever: an offer that was already used is never handed out again.\n\nThe offer is put on the payment by the SERVER: as a discount that takes 100% off the first payment, or as an offer price that carries a free first month. Either way there is no code to type and nothing to copy: the customer opens the checkout that comes back and types the card on Paddle's page. CleanMail never sees a card number, and the plan changes only when Paddle sends a signed confirmation.\n\nTakes the session token from POST /auth/login, not an API key.",
         "operationId": "claimBillingOffer",
         "security": [
           {
@@ -6931,7 +6931,7 @@
             }
           },
           "503": {
-            "description": "The offer is not open on this server - the discount is not configured.",
+            "description": "The offer is not open on this server - neither a discount nor an offer price is configured.",
             "content": {
               "application/json": {
                 "schema": {
